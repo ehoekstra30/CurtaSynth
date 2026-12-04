@@ -1,0 +1,59 @@
+# CurtaSynth
+
+A free and open-source synth, sequencer and ambient soundscape workstation, written in .NET 10.
+It looks and plays like a piece of hardware, with two dot-matrix screens, encoders and buttons.
+
+## What it does
+
+- **Synths and a sampler.** Play built-in synth voices, or play the bundled multisampled
+  instruments: piano, harp, mallets, organs, world instruments and more.
+- **Ambient beds.** Layer looping soundscapes such as rain, wind, ocean, crickets and campfire,
+  and scatter one-shot hits over them (drops, birds, animal calls, hand percussion).
+- **Sequencer.** Build patterns over several bars and play them back.
+- **Effects.** Run the sound through the effects chain, including reverb.
+
+## Two versions
+
+- **PC (Linux / Windows).** The two screens sit next to virtual knobs, buttons and a piano.
+  Everything can be played with the keyboard alone or with the mouse alone.
+- **Hardware (Raspberry Pi / Radxa).** Only the two screens are drawn, on SPI panels. You play it
+  with physical encoders, buttons and MIDI. The low-end target is the Pi Zero 2 W.
+
+## Try it
+
+You don't need .NET installed to run a prebuilt version. Grab one from the
+[nightly release](../../releases/tag/nightly):
+
+- **Linux:** `tar xzf CurtaSynth-linux-x64.tar.gz && ./CurtaSynth-linux-x64/CurtaSynth`
+  (on a Pi or other ARM machine, use the `-linux-arm64` download instead)
+- **Windows:** unzip the download and run `CurtaSynth.exe`. The build is unsigned, so
+  SmartScreen may ask you to confirm.
+
+## Build from source
+
+You need the .NET 10 SDK. On Linux you also need gcc, which builds the native audio library.
+
+```sh
+dotnet build
+dotnet test
+dotnet run --project src/CurtaSynth.Desktop
+```
+
+## Layout
+
+| Path | What's there |
+|---|---|
+| `src/CurtaSynth.Engine` | Real-time audio engine and DSP. It never touches the UI. |
+| `src/CurtaSynth.Core` | Lock-free ring buffers that connect the engine and the UI |
+| `src/CurtaSynth.Ui` | Dot-matrix UI, which sees only the hardware abstraction layer (HAL) |
+| `src/CurtaSynth.Hal` | Hardware abstraction: encoders, buttons, faders, notes, framebuffer |
+| `src/CurtaSynth.Desktop` | PC app |
+| `src/CurtaSynth.Audio`, `Midi`, `Content` | Audio output, MIDI input, and sample and preset loading |
+| `native/` | Small C audio library built on [miniaudio](https://miniaud.io) |
+| `content/Samples/Stock` | Factory samples, all CC0. See the README there for sources. |
+| `tools/samples` | Scripts that rebuild or generate the samples |
+| `docs/hardware` | Notes on building the hardware version |
+
+## License
+
+MIT. The factory samples are CC0.

@@ -1,0 +1,19 @@
+# Design docs — keep private until final publication
+overview.odt
+docs/ARCHITECTURE.md
+CLAUDE.md
+docs/TODO.txt
+
+# LibreOffice lock files
+.~lock.*#
+
+# Build output
+bin/
+obj/
+native/out/
+*.user
+.vs/
+.idea/
+
+# Python bytecode (tools/)
+__pycache__/

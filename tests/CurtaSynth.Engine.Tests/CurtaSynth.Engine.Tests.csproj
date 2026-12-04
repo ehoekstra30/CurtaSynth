@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CurtaSynth.Engine\CurtaSynth.Engine.csproj" />
+    <ProjectReference Include="..\..\src\CurtaSynth.Core\CurtaSynth.Core.csproj" />
+    <ProjectReference Include="..\..\src\CurtaSynth.Ui\CurtaSynth.Ui.csproj" />
+    <ProjectReference Include="..\..\src\CurtaSynth.Hal\CurtaSynth.Hal.csproj" />
+    <ProjectReference Include="..\..\src\CurtaSynth.Content\CurtaSynth.Content.csproj" />
+    <ProjectReference Include="..\..\src\CurtaSynth.Midi\CurtaSynth.Midi.csproj" />
+    <ProjectReference Include="..\..\src\CurtaSynth.Audio\CurtaSynth.Audio.csproj" />
+  </ItemGroup>
+
+  <!-- The native audio shim, so the miniaudio decoder can be tested (built by the Desktop project / native/build.sh). -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)../../native/out/linux-x64/libcurtaaudio.so') And $([MSBuild]::IsOSPlatform('Linux'))">
+    <None Include="$(MSBuildThisFileDirectory)../../native/out/linux-x64/libcurtaaudio.so" Link="libcurtaaudio.so" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

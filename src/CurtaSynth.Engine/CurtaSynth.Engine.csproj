@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\CurtaSynth.Core\CurtaSynth.Core.csproj" />
+    <ProjectReference Include="..\CurtaSynth.Content\CurtaSynth.Content.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CurtaSynth.Engine.Tests" />
+  </ItemGroup>
+</Project>

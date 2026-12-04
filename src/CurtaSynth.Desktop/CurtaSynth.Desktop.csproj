@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>CurtaSynth</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CurtaSynth.Core\CurtaSynth.Core.csproj" />
+    <ProjectReference Include="..\CurtaSynth.Engine\CurtaSynth.Engine.csproj" />
+    <ProjectReference Include="..\CurtaSynth.Hal\CurtaSynth.Hal.csproj" />
+    <ProjectReference Include="..\CurtaSynth.Ui\CurtaSynth.Ui.csproj" />
+    <ProjectReference Include="..\CurtaSynth.Audio\CurtaSynth.Audio.csproj" />
+    <ProjectReference Include="..\CurtaSynth.Content\CurtaSynth.Content.csproj" />
+    <ProjectReference Include="..\CurtaSynth.Midi\CurtaSynth.Midi.csproj" />
+  </ItemGroup>
+
+  <!--
+    Native audio shim (miniaudio, native/curtaaudio): built for the target RID and shipped next
+    to the executable. On Linux it's built with gcc, cross-compiled for linux-arm64 and (MinGW)
+    for win-x64. macOS: not built yet.
+  -->
+  <PropertyGroup>
+    <NativeDir>$(MSBuildThisFileDirectory)..\..\native\</NativeDir>
+    <NativeRid>$(RuntimeIdentifier)</NativeRid>
+    <!-- No RID given (normal dev builds): the host's architecture. Not the SDK's RID, which on
+         distro-built SDKs is e.g. "ubuntu.26.04-x64" rather than "linux-x64". -->
+    <NativeRid Condition="'$(NativeRid)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">win-x64</NativeRid>
+    <NativeRid Condition="'$(NativeRid)' == ''">linux-$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</NativeRid>
+    <NativeFile>libcurtaaudio.so</NativeFile>
+    <NativeFile Condition="$(NativeRid.StartsWith('win'))">curtaaudio.dll</NativeFile>
+    <NativeLib>$(NativeDir)out\$(NativeRid)\$(NativeFile)</NativeLib>
+  </PropertyGroup>
+
+  <Target Name="BuildNativeAudio" BeforeTargets="BeforeBuild"
+          Condition="$([MSBuild]::IsOSPlatform('Linux')) And ($(NativeRid.StartsWith('linux')) Or '$(NativeRid)' == 'win-x64') And !Exists('$(NativeLib)')">
+    <Exec Command="bash &quot;$(NativeDir)build.sh&quot; $(NativeRid)" />
+  </Target>
+
+  <!-- Added after BuildNativeAudio has run: a static item would be evaluated before the library
+       exists on a clean checkout (CI), and the package would ship without audio. -->
+  <Target Name="IncludeNativeAudio" BeforeTargets="BeforeBuild" AfterTargets="BuildNativeAudio">
+    <ItemGroup Condition="Exists('$(NativeLib)')">
+      <None Include="$(NativeLib)" Link="$(NativeFile)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    </ItemGroup>
+    <Warning Condition="!Exists('$(NativeLib)')" Text="No native audio library for $(NativeRid) ($(NativeLib)): this build will run silent." />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+  </ItemGroup>
+  <!-- Factory samples (content/Samples/Stock): shipped next to the app, installed into the user's Samples folder on start. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../content/**/*" LinkBase="content" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

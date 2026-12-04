@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CurtaSynth.Audio/CurtaSynth.Audio.csproj" />
+    <Project Path="src/CurtaSynth.Content/CurtaSynth.Content.csproj" />
+    <Project Path="src/CurtaSynth.Core/CurtaSynth.Core.csproj" />
+    <Project Path="src/CurtaSynth.Desktop/CurtaSynth.Desktop.csproj" />
+    <Project Path="src/CurtaSynth.Engine/CurtaSynth.Engine.csproj" />
+    <Project Path="src/CurtaSynth.Hal/CurtaSynth.Hal.csproj" />
+    <Project Path="src/CurtaSynth.Midi/CurtaSynth.Midi.csproj" />
+    <Project Path="src/CurtaSynth.Ui/CurtaSynth.Ui.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CurtaSynth.Bench/CurtaSynth.Bench.csproj" />
+    <Project Path="tests/CurtaSynth.Engine.Tests/CurtaSynth.Engine.Tests.csproj" />
+  </Folder>
+</Solution>

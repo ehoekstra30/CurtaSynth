@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\CurtaSynth.Core\CurtaSynth.Core.csproj" />
+    <ProjectReference Include="..\CurtaSynth.Hal\CurtaSynth.Hal.csproj" />
+    <ProjectReference Include="..\CurtaSynth.Content\CurtaSynth.Content.csproj" />
+  </ItemGroup></Project>

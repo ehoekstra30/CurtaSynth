@@ -1,0 +1,48 @@
+# Animal recordings from BigSoundBank (https://bigsoundbank.com), by Joseph Sardin, CC0 1.0.
+# Built by prepare_animals.py. One line per downloaded file:
+#   KIND|NAME|id|page|title|options
+# HIT: one-shots, Hits/Animals/NAME/NAME n.wav (lines with the same NAME number on).
+#   split=N cuts up to N separate calls out of one file (gap=S: longest pause inside one call); seconds=S caps each (default 4).
+# BED: a seamless stereo loop, Ambient/Animals/NAME.wav; start=S skips in, seconds=S long (default 16).
+HIT|COW|0546|cow-moos-s0546.html|Cow Moos #1|split=5
+HIT|SHEEP|2346|sheep-4-s2346.html|Sheep #4|
+HIT|SHEEP|2349|sheep-7-s2349.html|Sheep #7|
+HIT|GOAT|1377|goat-and-young-goat-s1377.html|Goat and Young Goat|split=5
+HIT|GOAT|0279|bleating-goat-1-s0279.html|Bleating Goat #1|
+HIT|HORSE|0511|horse-neighbors-s0511.html|Horse Neighbors|split=3
+HIT|HORSE|0286|breath-of-a-horse-2-s0286.html|Breath of a horse #2|
+HIT|DONKEY|1550|donkey-braying-2-s1550.html|Donkey, braying #2|seconds=7
+HIT|DONKEY|1551|donkey-braying-3-s1551.html|Donkey, Braying #3|seconds=7
+HIT|ROOSTER|0474|song-of-a-rooster-s0474.html|Song of a Rooster|split=4 gap=0.4
+HIT|HEN|0978|hens-lays-s0978.html|Hens Lays|split=4 gap=0.6
+HIT|DUCK|0276|ducks-s0276.html|Ducks|split=6
+HIT|DOG|2353|old-dog-barking-2-s2353.html|Old dog barking #2|split=3
+HIT|DOG|0112|barking-dog-inside-s0112.html|Barking Dog Inside|split=2
+HIT|CAT|1890|meow-cat-2-s1890.html|Meow Cat #2|
+HIT|CAT|1892|meow-cat-4-s1892.html|Meow cat #4|
+HIT|FROG|0819|one-frog-s0819.html|One frog|split=5
+HIT|DEER|3617|sika-deer-rut-call-1-s3617.html|Sika deer rut call #1|seconds=8
+HIT|DEER|3618|sika-deer-rut-call-2-s3618.html|Sika deer rut call #2|seconds=8
+HIT|CROW|0754|crows-s0754.html|Crows #1|split=5
+HIT|OWL|0429|owls-s0429.html|Tawny Owls|split=4
+HIT|OWL|1763|tawny-owl-1-s1763.html|Tawny Owl #1|seconds=6
+HIT|BLACKBIRD|3474|common-blackbird-2-s3474.html|Common Blackbird #2|
+HIT|BLACKBIRD|3480|common-blackbird-7-s3480.html|Common Blackbird #7|
+HIT|BLACKBIRD|3488|common-blackbird-15-s3488.html|Common Blackbird #15|
+HIT|ROBIN|1667|robin-1-s1667.html|Robin #1|
+HIT|ROBIN|1671|robin-5-s1671.html|Robin #5|
+HIT|NIGHTINGALE|3086|common-nightingale-1-s3086.html|Common nightingale #1|seconds=6
+HIT|NIGHTINGALE|3088|common-nightingale-3-s3088.html|Common nightingale #3|seconds=8
+HIT|JAY|3453|eurasian-jay-1-s3453.html|Eurasian Jay #1|
+HIT|JAY|3454|eurasian-jay-2-s3454.html|Eurasian Jay #2|
+HIT|COCKATIEL|2773|cockatiel-parakeet-5-s2773.html|Cockatiel parakeet #5|split=4
+HIT|SCREAMING PIHA|1762|screaming-piha-s1762.html|Screaming Piha|split=3
+HIT|BEETLE|1833|flying-melolonthinae-s1833.html|Flying Melolonthinae|seconds=5
+BED|STARLINGS|1904|starlings-many-s1904.html|Starlings, many|start=8
+BED|BABY BIRDS|1907|baby-birds-in-a-nest-1-s1907.html|Baby birds in a nest #1|start=6
+BED|TOADS|1666|song-of-the-common-midwife-toad-4-s1666.html|Song of the common midwife toad #4|start=5
+BED|FIELD CRICKET|1020|field-cricket-s1020.html|Field cricket|start=5
+BED|GRASSHOPPERS|3187|insect-song-4-s3187.html|Insect song #4|start=4
+BED|CICADA SONG|2397|cicada-1-long-s2397.html|Cicada 1, Long|start=10
+BED|CAT PURR|0436|cat-purr-s0436.html|Cat Purr|start=1 seconds=8
+BED|SWALLOWS|1015|swallows-1-s1015.html|Swallows #1|start=5
