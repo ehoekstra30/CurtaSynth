@@ -38,7 +38,14 @@ public sealed class ProjectHost : IProjectHost
 
     public void SendNote(int layer, in EngineCommand note)
     {
-        if ((uint)layer >= ProjectSnapshot.Layers || _synths[layer] is not { } synth) return;
+        if ((uint)layer >= ProjectSnapshot.Layers) return;
+        if (_synths[layer] is not { } synth)
+        {
+            // Not a SYNTH layer: the player plays the key on the layer's sample (if it is a SAMPLE layer).
+            if (note.Type is EngineCommandType.NoteOn or EngineCommandType.NoteOff)
+                _player.Key(layer, note.Note, note.Value, note.Type == EngineCommandType.NoteOn);
+            return;
+        }
         // UI thread → the synth's command queue (its single producer is the UI; the player uses the realtime queue).
         synth.Send(note);
         if (note.Type == EngineCommandType.NoteOn) _held[layer]++;

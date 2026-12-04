@@ -343,7 +343,9 @@ public sealed class UiRoot : INavigator
     /// <summary>The loaded patch, top right of the scope band: always in view, whatever the page.</summary>
     private void DrawPatchName(Framebuffer side)
     {
-        string name = Session.IsModified ? Session.Name + " *" : Session.Name;
+        // In CREATE the keys play the selected layer: name what they play, not the live patch.
+        string name = _workflow == Workflow.Create && Project.KeysPlayLayer ? $"L{Project.Selected + 1} {Project.Layer.Title}"
+            : Session.IsModified ? Session.Name + " *" : Session.Name;
         int width = DotFont.Measure(name);
         side.FillRect(side.Width - width - 8, ScopeTop + 2, width + 6, 10, 0);
         DotFont.DrawRight(side, side.Width - 4, ScopeTop + 3, name, 9);
@@ -359,7 +361,7 @@ public sealed class UiRoot : INavigator
             return $"LEARN M{m + 1}.{slot + 1}: TURN A KNOB";
         }
         string octave = Notes.Octave switch { 0 => "OCT 0", > 0 => $"OCT +{Notes.Octave}", _ => $"OCT {Notes.Octave}" };
-        if (_workflow == Workflow.Create && Project.Layer.Type == LayerType.Synth) octave = $"KEYS L{Project.Selected + 1}  {octave}"; // keyboard plays this layer
+        if (_workflow == Workflow.Create && Project.KeysPlayLayer) octave = $"KEYS L{Project.Selected + 1}  {octave}"; // keyboard plays this layer
         return $"{octave}  {MainIndex() + 1}/{_visible.Count}";
     }
 

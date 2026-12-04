@@ -66,9 +66,27 @@ public sealed class ProjectPlayer : IAudioMixIn
     public void Play() => Volatile.Write(ref _wantPlaying, true);
     public void Stop() => Volatile.Write(ref _wantPlaying, false);
 
+    /// <summary>A key played on a SAMPLE layer (UI → audio).</summary>
+    private readonly record struct KeyEvent(int Layer, int Note, float Velocity, bool On);
+    private readonly SpscQueue<KeyEvent> _keys = new(128);
+
+    /// <summary>
+    /// The keyboard on a SAMPLE layer: plays the layer's sample at the key's pitch (C4 = as recorded),
+    /// through the layer's filter, pan and sends, whether or not the scene plays. Single producer (the UI).
+    /// </summary>
+    internal void Key(int layer, int note, float velocity, bool on)
+    {
+        if ((uint)layer < ProjectSnapshot.Layers) _keys.TryEnqueue(new KeyEvent(layer, note, velocity, on));
+    }
+
     public void MixInto(Span<float> left, Span<float> right)
     {
         if (Volatile.Read(ref _snapshot) is not { } p) return;
+        while (_keys.TryDequeue(out KeyEvent k))
+        {
+            if (k.On) _layers[k.Layer].KeyOn(p.Project.Layer[k.Layer], k.Note, k.Velocity);
+            else _layers[k.Layer].KeyOff(k.Note);
+        }
         for (int offset = 0; offset < left.Length; offset += MaxBlock)
         {
             int n = Math.Min(MaxBlock, left.Length - offset);
@@ -154,6 +172,21 @@ public sealed class ProjectPlayer : IAudioMixIn
         private readonly float[] _mod = new float[8];
         private readonly Lfo[] _movers = [new(seed), new(seed + 1), new(seed + 2), new(seed + 3)];
         private readonly Hit[] _hits = new Hit[MaxHits];
+
+        private const int MaxKeys = 8;
+        private const float KeyAttackSeconds = 0.005f, KeyReleaseSeconds = 0.25f;
+        private const int KeyRoot = 60;          // C4 plays the sample as recorded
+
+        private struct KeyVoice
+        {
+            public bool Active, Held, Loop;
+            public int Note;
+            public double Pos;
+            public float Env, Velocity;
+            public PreviewClip Clip;
+        }
+
+        private readonly KeyVoice[] _keyVoices = new KeyVoice[MaxKeys];
         private int _lastVariant = -1;           // SCATTER (PICK FOLDER): the file the last hit played
         private readonly int[] _sounding = new int[LayerSnapshot.MaxChordNotes * 2];
         private int _soundingCount;
@@ -204,6 +237,91 @@ public sealed class ProjectPlayer : IAudioMixIn
             _tail = TailSeconds;
         }
 
+        public void KeyOn(LayerSnapshot? layer, int note, float velocity)
+        {
+            if (layer is not { Type: LayerType.Sample, Sample: { } sample }) return;
+            // A free voice, else steal the quietest.
+            int slot = 0;
+            for (int k = 0; k < _keyVoices.Length; k++)
+            {
+                if (!_keyVoices[k].Active) { slot = k; break; }
+                if (_keyVoices[k].Env < _keyVoices[slot].Env) slot = k;
+            }
+            _keyVoices[slot] = new KeyVoice
+            {
+                Active = true, Held = true, Loop = layer.SampleMode == SampleMode.Bed, Note = note,
+                Pos = 0, Env = 0f, Velocity = Math.Clamp(velocity, 0f, 1f), Clip = PickClip(layer, sample),
+            };
+        }
+
+        public void KeyOff(int note)
+        {
+            for (int k = 0; k < _keyVoices.Length; k++)
+                if (_keyVoices[k].Active && _keyVoices[k].Note == note) _keyVoices[k].Held = false;
+        }
+
+        private bool KeysActive()
+        {
+            foreach (ref readonly KeyVoice v in _keyVoices.AsSpan()) if (v.Active) return true;
+            return false;
+        }
+
+        /// <summary>Adds the keyboard's voices: BED loops while held (with the bed's crossfade), SCATTER plays once.</summary>
+        private bool RenderKeys(float pitch, int n, Span<float> l, Span<float> r)
+        {
+            bool any = false;
+            float attack = 1f / (KeyAttackSeconds * rate), release = 1f / (KeyReleaseSeconds * rate);
+            for (int k = 0; k < _keyVoices.Length; k++)
+            {
+                ref KeyVoice v = ref _keyVoices[k];
+                if (!v.Active) continue;
+                any = true;
+                float[] vl = v.Clip.Left, vr = v.Clip.Right ?? v.Clip.Left;
+                int length = vl.Length;
+                if (length < 4) { v.Active = false; continue; }
+                int xf = Math.Min(length / 4, v.Clip.SampleRate / 2);
+                int loop = length - xf;
+                double step = v.Clip.SampleRate / (double)rate * Math.Pow(2, (v.Note - KeyRoot + pitch) / 12.0);
+                for (int i = 0; i < n; i++)
+                {
+                    if (v.Held) v.Env = MathF.Min(1f, v.Env + attack);
+                    else
+                    {
+                        v.Env -= release;
+                        if (v.Env <= 0f) { v.Active = false; break; }
+                    }
+                    double p = v.Pos;
+                    float a, b;
+                    if (v.Loop)
+                    {
+                        a = Read(vl, p);
+                        b = Read(vr, p);
+                        if (p < xf)
+                        {
+                            // As the bed: the head blends with the tail, so the wrap is seamless.
+                            double t = p / xf * 0.25;
+                            float fadeIn = SineTable.Sin(t), fadeOut = SineTable.Sin(t + 0.25);
+                            a = a * fadeIn + Read(vl, p + loop) * fadeOut;
+                            b = b * fadeIn + Read(vr, p + loop) * fadeOut;
+                        }
+                        v.Pos += step;
+                        if (v.Pos >= loop) v.Pos -= loop;
+                    }
+                    else
+                    {
+                        if (p >= length - 1) { v.Active = false; break; }
+                        a = Read(vl, p);
+                        b = Read(vr, p);
+                        v.Pos += step;
+                    }
+                    float g = v.Env * v.Velocity;
+                    l[i] += a * g;
+                    r[i] += b * g;
+                }
+            }
+            return any;
+        }
+
         /// <returns>Whether the layer produced sound in this block.</returns>
         public bool Render(LayerSnapshot layer, SynthEngine? synth, bool held, ProjectSnapshot s, bool playing, double beat, int index,
             Span<float> mixL, Span<float> mixR, Span<float> spL, Span<float> spR, Span<float> ecL, Span<float> ecR, LayerMonitor monitor)
@@ -227,7 +345,9 @@ public sealed class ProjectPlayer : IAudioMixIn
             }
 
             if (held && _engine is not null) _tail = TailSeconds; // live keys: keep rendering, plus the release afterwards
-            bool audible = playing || _fade > 0 || HitsActive() || (_engine is not null && _tail > 0);
+            if (layer.Type != LayerType.Sample) Array.Clear(_keyVoices); // keys played on a SAMPLE layer stop if it changes type
+            bool keys = KeysActive();
+            bool audible = playing || _fade > 0 || HitsActive() || keys || (_engine is not null && _tail > 0);
             if (!audible) return false;
 
             bool sounded = false;
@@ -267,7 +387,8 @@ public sealed class ProjectPlayer : IAudioMixIn
                 r.Clear();
                 bool any = layer.Type switch
                 {
-                    LayerType.Sample when layer.Sample is { } sample => RenderSample(layer, sample, playing, pitch, n, chunkSeconds, l, r, fadeFrom),
+                    LayerType.Sample when layer.Sample is { } sample => RenderSample(layer, sample, playing, pitch, n, chunkSeconds, l, r, fadeFrom) | (keys && RenderKeys(pitch, n, l, r)),
+                    LayerType.Sample => keys && RenderKeys(pitch, n, l, r),
                     LayerType.Synth when _engine is { } engine => RenderSynth(layer, s, engine, playing, chunkBeat, pitch, n, chunkSeconds, l, r),
                     _ => false,
                 };

@@ -205,6 +205,9 @@ public interface IProjectHost
     void Stop();
     RenderJob Export(ProjectSnapshot snapshot, ProjectExportRequest request);
 
-    /// <summary>Plays a note (NoteOn/NoteOff command) on a SYNTH layer's own synth, from the UI thread (the keyboard in CREATE).</summary>
+    /// <summary>
+    /// Plays a note (NoteOn/NoteOff command) on a layer, from the UI thread (the keyboard in CREATE):
+    /// a SYNTH layer's own synth, or a SAMPLE layer's sample pitched across the keys (C4 = as recorded).
+    /// </summary>
     void SendNote(int layer, in EngineCommand note);
 }

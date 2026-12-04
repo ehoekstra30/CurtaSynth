@@ -356,6 +356,47 @@ public class CreateEngineTests
         }
     }
 
+    private static int RisingCrossings(ReadOnlySpan<float> s)
+    {
+        int n = 0;
+        for (int i = 1; i < s.Length; i++) if (s[i - 1] < 0f && s[i] >= 0f) n++;
+        return n;
+    }
+
+    [Fact]
+    public void Keys_PlayASampleLayer_AtTheKeysPitch_WhileStopped()
+    {
+        var host = new ProjectHost(Rate, ContentLibrary.BuiltIn);
+        host.Publish(Project(Bed(Sine(400, 1.0))));
+        Assert.False(host.IsPlaying);
+        Assert.All(Play(host, 0.1), v => Assert.Equal(0f, v));
+
+        host.SendNote(0, EngineCommand.NoteOn(72, 1f));   // C5: an octave above as recorded
+        float[] held = Play(host, 3);                      // BED: loops while the key is held
+        Assert.InRange(RisingCrossings(held.AsSpan(Rate / 2, Rate)), 790, 810);
+        Assert.True(Rms(held.AsSpan(Rate * 2, Rate)) > 0.1, "still sounding past the file's end");
+
+        host.SendNote(0, EngineCommand.NoteOff(72));
+        Play(host, 0.5);                                   // release
+        Assert.True(Play(host, 0.1).Max(MathF.Abs) < 1e-4f);
+
+        host.SendNote(0, EngineCommand.NoteOn(60, 1f));   // C4: as recorded
+        Assert.InRange(RisingCrossings(Play(host, 1).AsSpan(Rate / 4, Rate / 2)), 195, 205);
+        host.SendNote(0, EngineCommand.NoteOff(60));
+    }
+
+    [Fact]
+    public void Keys_OnAScatterLayer_PlayTheFileOnce()
+    {
+        var host = new ProjectHost(Rate, ContentLibrary.BuiltIn);
+        host.Publish(Project(new LayerSnapshot { Type = LayerType.Sample, Sample = Sine(400, 0.2), SampleMode = SampleMode.Scatter, Space = 0, Level = 1 }));
+        host.SendNote(0, EngineCommand.NoteOn(60, 1f));
+        float[] s = Play(host, 0.5);
+        Assert.True(Rms(s.AsSpan(Rate / 20, Rate / 10)) > 0.1);
+        Assert.True(s.AsSpan(Rate / 4).ToArray().Max(MathF.Abs) < 1e-4f, "held, but the one-shot has ended");
+        host.SendNote(0, EngineCommand.NoteOff(60));
+    }
+
     [Fact]
     public void LiveMix_DoesNotAllocate()
     {
@@ -388,6 +429,8 @@ public class CreateEngineTests
                 engine.Render(buffer, 2);
                 if (i % 200 == 100) host.Stop();
                 if (i % 200 == 150) host.Play();
+                if (i % 50 == 10) { host.SendNote(0, EngineCommand.NoteOn(67, 1f)); host.SendNote(1, EngineCommand.NoteOn(55, 1f)); }
+                if (i % 50 == 30) { host.SendNote(0, EngineCommand.NoteOff(67)); host.SendNote(1, EngineCommand.NoteOff(55)); }
             }
         }
 

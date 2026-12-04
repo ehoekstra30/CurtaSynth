@@ -62,12 +62,15 @@ public sealed class ProjectSession
     }
 
     /// <summary>
-    /// Where the keyboard plays in CREATE: the selected layer's own synth when it's a SYNTH layer
-    /// (heard through its focus, tone and sends), otherwise null (the live synth).
+    /// Where the keyboard plays in CREATE: the selected layer (heard through its focus, tone and
+    /// sends): a SYNTH layer's own synth, or a SAMPLE layer's sample across the keys. Null (the
+    /// live synth) only when the selected layer is OFF.
     /// </summary>
+    public bool KeysPlayLayer => _host is not null && Layer.Type != LayerType.Off;
+
     public Action<EngineCommand>? KeyboardTarget()
     {
-        if (_host is not { } host || Layer.Type != LayerType.Synth) return null;
+        if (_host is not { } host || !KeysPlayLayer) return null;
         int layer = Selected;
         return c =>
         {

@@ -137,8 +137,26 @@ public sealed class CreateUiTests : IDisposable
         Listen(13);                                       // release, then the SPACE reverb tail (6 s) dies away
         Assert.True(Listen(0.2).Max(MathF.Abs) < 1e-3f);
 
-        _ui.HandleEvent(ControlEvent.NoteEvent(60, true));   // not a synth layer now: the live synth plays
+        _ui.HandleEvent(ControlEvent.NoteEvent(60, true));   // a SAMPLE layer: still the layer, not the live synth
+        _ui.HandleEvent(ControlEvent.NoteEvent(60, false));
+        Assert.Equal(liveBefore, _engine.Sent.Count(c => c.Type == EngineCommandType.NoteOn));
+
+        Turn(0, -1);                                      // OFF: the keys go back to the live synth
+        _ui.HandleEvent(ControlEvent.NoteEvent(62, true));
         Assert.Equal(liveBefore + 1, _engine.Sent.Count(c => c.Type == EngineCommandType.NoteOn));
+    }
+
+    [Fact]
+    public void Keyboard_PlaysTheSelectedSampleLayer_WhileStopped()
+    {
+        PickCicadas();
+        Settle();
+        Assert.False(P.IsPlaying);
+        int liveBefore = _engine.Sent.Count(c => c.Type == EngineCommandType.NoteOn);
+        _ui.HandleEvent(ControlEvent.NoteEvent(60, true));
+        Assert.Contains(Listen(0.3), v => MathF.Abs(v) > 0.02f);
+        Assert.Equal(liveBefore, _engine.Sent.Count(c => c.Type == EngineCommandType.NoteOn));
+        _ui.HandleEvent(ControlEvent.NoteEvent(60, false));
     }
 
     [Fact]
