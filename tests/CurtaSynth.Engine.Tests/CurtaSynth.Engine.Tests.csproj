@@ -5,6 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- No background GC. A background gen-2 collection (set off by other tests' large buffers)
+         retires each thread's partly used allocation block, and GetAllocatedBytesForCurrentThread
+         then counts the unused remainder (~4-8 KB) as allocated. That made the *_DoesNotAllocate
+         tests fail now and then with no real allocation (on CI and locally, about 1 run in 6).
+         Real allocations are still counted exactly. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
