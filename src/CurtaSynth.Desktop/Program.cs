@@ -63,6 +63,12 @@ if (midiInput is not null)
         Console.WriteLine($"MIDI devices: {(devices.Count == 0 ? "none" : string.Join(", ", devices))}");
     };
 
+// The audio callback outputs silence when rendering throws: say why on the console.
+using var faultWatch = audio is null ? null : new Timer(_ =>
+{
+    if (audio.TakeFault() is { } fault) Console.Error.WriteLine($"Audio render failed (silence): {fault}");
+}, null, 500, 500);
+
 using (audio)
 using (var host = new DesktopHost())
 {

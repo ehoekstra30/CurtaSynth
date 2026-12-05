@@ -269,7 +269,6 @@ public sealed class UiRoot : INavigator
             Notes.Observe(note);
         }
         _current.Update(dt);
-        _scope.Update(dt);
         _fx.Noise = Settings.ScreenNoise;
         _fx.Wipe = Settings.ScreenWipe;
         _fx.Update(dt);

@@ -3,6 +3,8 @@
 A free and open-source synth, sequencer and ambient soundscape workstation, written in .NET 10.
 It looks and plays like a piece of hardware, with two dot-matrix screens, encoders and buttons.
 
+![CurtaSynth main menu](docs/screencaps/splash.png)
+
 ## What it does
 
 - **Synths and a sampler.** Play built-in synth voices, or play the bundled multisampled
@@ -18,6 +20,19 @@ It looks and plays like a piece of hardware, with two dot-matrix screens, encode
   Everything can be played with the keyboard alone or with the mouse alone.
 - **Hardware (Raspberry Pi / Radxa).** Only the two screens are drawn, on SPI panels. You play it
   with physical encoders, buttons and MIDI. The low-end target is the Pi Zero 2 W.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Filter curve and mod envelope](docs/screencaps/ADSR.png) | ![LFOs and mod matrix](docs/screencaps/LFO.png) |
+| Filter and mod envelope | LFOs and the mod matrix |
+| ![Oscillator mixer and noise](docs/screencaps/osc.png) | ![Sampler oscillator with a nylon guitar](docs/screencaps/guitar.png) |
+| Oscillator mixer and noise | Sampler oscillator (nylon guitar) |
+| ![Effects chain and output](docs/screencaps/effects.png) | ![Step sequencer](docs/screencaps/seq.png) |
+| Effects chain and output | Step sequencer |
+| ![System settings in the green colour scheme](docs/screencaps/settings.png) | |
+| Settings, green phosphor scheme | |
 
 ## Try it
 

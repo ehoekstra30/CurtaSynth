@@ -10,7 +10,8 @@ namespace CurtaSynth.Ui.Pages;
 /// Home page: browse and load patches, save or delete, compare against the saved version, undo;
 /// and on the second bank, render the patch to a sample (<see cref="PatchRender"/>).
 ///   BANK: turn to pick a bank (FACTORY, USER, your folders).
-///   PATCH: turn to browse the bank, click to load.
+///   PATCH: turn to browse the bank; the highlighted patch loads as you go. With unsaved edits
+///   (or while comparing) turning only browses, and a click loads, so edits are never lost by a turn.
 ///   FILE: turn to choose SAVE or DELETE, click to do it (SAVE opens NAME; DELETE asks for a second click).
 ///   A/B UNDO: click to flip between your edits and the saved version; turn left to undo, right to redo.
 /// </summary>
@@ -26,6 +27,7 @@ public sealed class PatchPage : ParamPage
     private const int RenderKnob = 7;
     private bool _deleteArmed;
     private string? _notice;
+    private PatchEntry? _pendingLoad; // the patch turned to, loaded on the next Update (once per frame however fast the turn)
 
     private PatchPage(IEngineLink engine, PatchSession session, NamePage namePage,
         ParamControl bank, ParamControl patch, ParamControl file, ParamControl compare, PatchRender render)
@@ -61,6 +63,12 @@ public sealed class PatchPage : ParamPage
     private PatchBank? BrowsedBank => _bank.Index < _session.Library.Banks.Count ? _session.Library.Banks[_bank.Index] : null;
     private bool CanDelete => _session.Current.Kind == PatchKind.User;
 
+    private bool IsLoaded(int patch)
+    {
+        var (b, p) = _session.Library.Locate(_session.Current);
+        return b == _bank.Index && p == patch;
+    }
+
     public override string Title => PageKeys.Patch;
 
     public override void Enter(IPanelFeedback panel)
@@ -80,6 +88,13 @@ public sealed class PatchPage : ParamPage
 
     protected override void OnParamChanged(ParamControl control)
     {
+        if (control == _patch)
+        {
+            // Load what's highlighted, unless that would throw away unsaved edits: then a click loads.
+            if (!_session.IsModified && BrowsedBank is { Patches.Count: > 0 } browsed)
+                _pendingLoad = browsed.Patches[_patch.Index];
+            return;
+        }
         if (control != _bank) return;
         SyncPatchList();
         _patch.SetIndex(0);
@@ -98,6 +113,15 @@ public sealed class PatchPage : ParamPage
 
     public override void Update(double dt)
     {
+        if (_pendingLoad is { } entry)
+        {
+            _pendingLoad = null;
+            if (entry != _session.Current)
+            {
+                _session.Load(entry);
+                _notice = null;
+            }
+        }
         if (_render.Update()) RefreshEncoder(RenderKnob);
         else if (_render.Busy) RefreshEncoder(RenderKnob); // progress
     }
@@ -162,6 +186,7 @@ public sealed class PatchPage : ParamPage
         if (_deleteArmed) DotFont.DrawRight(fb, fb.Width - 6, BodyTop + 8, "CLICK FILE AGAIN TO DELETE", Framebuffer.Max);
         else if (_session.IsComparing) DotFont.DrawRight(fb, fb.Width - 6, BodyTop + 8, "COMPARING SAVED", 12);
         else if (_notice is not null) DotFont.DrawRight(fb, fb.Width - 6, BodyTop + 8, _notice, 9);
+        else if (_session.IsModified && !IsLoaded(_patch.Index)) DotFont.DrawRight(fb, fb.Width - 6, BodyTop + 8, "UNSAVED - CLICK PATCH TO LOAD", 9);
         else if (_session.LastWarnings.Count > 0) DotFont.DrawRight(fb, fb.Width - 6, BodyTop + 8, _session.LastWarnings[0], 9);
 
         PatchBank? bank = BrowsedBank;

@@ -36,6 +36,14 @@ public sealed unsafe partial class MiniaudioOutput : IAudioOutput
     public int Channels { get; }
     public int PeriodFrames { get; }
 
+    private Exception? _fault;
+
+    /// <summary>
+    /// The last exception the render callback threw (the device played silence for that period),
+    /// or null; clears it. Polled off the audio thread so a failure is never silent.
+    /// </summary>
+    public Exception? TakeFault() => Interlocked.Exchange(ref _fault, null);
+
     public void Start()
     {
         if (ca_start(_device) != 0) throw new InvalidOperationException("Failed to start audio device.");
@@ -62,10 +70,12 @@ public sealed unsafe partial class MiniaudioOutput : IAudioOutput
         {
             self._render(buffer, (int)channels);
         }
-        catch
+        catch (Exception ex)
         {
-            // An exception must never cross into native code; output silence instead.
+            // An exception must never cross into native code; output silence instead, and keep the
+            // exception (already allocated, so storing it allocates nothing) for TakeFault.
             buffer.Clear();
+            Volatile.Write(ref self._fault, ex);
         }
     }
 

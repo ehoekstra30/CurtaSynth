@@ -29,6 +29,18 @@ public sealed class NoteInput(IEngineLink engine)
 
     public int HeldCount => _held.Count;
 
+    /// <summary>Lowest note held on this input, or null when none is.</summary>
+    public int? LowestHeld
+    {
+        get
+        {
+            int? lowest = null;
+            foreach (int note in _held.Values)
+                if (lowest is not int l || note < l) lowest = note;
+            return lowest;
+        }
+    }
+
     public void Handle(in ControlEvent e)
     {
         if (e.Kind != ControlKind.Note) return;
