@@ -67,7 +67,7 @@ public sealed class ProjectHost : IProjectHost
         _player.Publish(new ProjectPlayer.Published(snapshot, [.. _synths]));
     }
 
-    private static SynthEngine Build(EngineCommand[] patch, int rate, ContentLibrary content)
+    internal static SynthEngine Build(EngineCommand[] patch, int rate, ContentLibrary content)
     {
         var engine = new SynthEngine(rate, content);
         foreach (EngineCommand c in patch) // decode the samples the patch plays (on a worker; the bank is shared)

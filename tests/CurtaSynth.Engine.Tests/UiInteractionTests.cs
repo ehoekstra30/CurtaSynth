@@ -29,7 +29,7 @@ public class UiInteractionTests
     {
         var main = new Framebuffer();
         var side = new Framebuffer();
-        foreach (Workflow workflow in new[] { Workflow.Synth, Workflow.Create, Workflow.Settings })
+        foreach (Workflow workflow in new[] { Workflow.Synth, Workflow.Create, Workflow.Groove, Workflow.Settings })
         {
             _ui.Enter(workflow);
             for (int page = 0; page < 20; page++)

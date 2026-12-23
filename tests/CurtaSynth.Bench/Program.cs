@@ -138,3 +138,35 @@ foreach (OscModel model in Enum.GetValues<OscModel>())
     double load = sw.Elapsed.TotalSeconds / (blocks * (double)Block / Rate);
     Console.WriteLine($"CREATE scene, 4 sample + 4 synth layers (INIT patches), buses: {load * 100:0.00}% of one core");
 }
+
+// GROOVE: all eight tracks busy (six drum machines, a sample, an INIT patch) with filters, crush, LFOs, sends, duck and comp.
+{
+    var host = new CurtaSynth.Engine.Groove.GrooveHost(Rate, content);
+    var noise = new float[Rate];
+    var rng = new Random(1);
+    for (int i = 0; i < noise.Length; i++) noise[i] = (float)(rng.NextDouble() - 0.5);
+    var g = new GrooveSnapshot { Duck = 0.5f, Compress = 0.4f };
+    for (int t = 0; t < GrooveSnapshot.Tracks; t++)
+    {
+        var machine = (GrooveMachine)t;
+        float[] p = GrooveMachines.Defaults(machine);
+        p[(int)GrooveParam.Cutoff] = 4000;
+        p[(int)GrooveParam.LfoDepth] = p[(int)GrooveParam.Echo] = p[(int)GrooveParam.Space] = p[(int)GrooveParam.Drive] = 0.3f;
+        p[(int)GrooveParam.Bits] = 12;
+        g.Track[t].Machine = machine;
+        g.Track[t].Params = p;
+        if (machine == GrooveMachine.Sample) g.Track[t].Sample = new PreviewClip(noise, noise, Rate);
+        if (machine == GrooveMachine.Patch) g.Track[t].Patch = [];
+        for (int s = 0; s < 16; s++) g.Pattern[0].Lanes[t].Steps[s] = new GrooveStepSnapshot(true, [new GrooveLock(GrooveParam.Tune, s % 5)]);
+    }
+    host.Publish(g);
+    host.Play();
+    var l3 = new float[Block];
+    var r3 = new float[Block];
+    int blocks = (int)(Seconds * Rate / Block);
+    for (int i = 0; i < blocks / 10; i++) host.MixIn.MixInto(l3, r3);
+    var sw = Stopwatch.StartNew();
+    for (int i = 0; i < blocks; i++) host.MixIn.MixInto(l3, r3);
+    double load = sw.Elapsed.TotalSeconds / (blocks * (double)Block / Rate);
+    Console.WriteLine($"GROOVE, 8 busy tracks with every effect: {load * 100:0.00}% of one core");
+}

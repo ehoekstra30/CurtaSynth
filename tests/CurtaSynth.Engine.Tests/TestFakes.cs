@@ -47,6 +47,12 @@ internal sealed class FakePanel : IPanelFeedback
     public string[] Labels { get; } = new string[Panel.EncoderCount];
     public void SetEncoderRing(int encoder, float position) => Rings[encoder] = position;
     public void SetEncoderLabel(int encoder, string label) => Labels[encoder] = label;
+    public bool PadsActive { get; private set; }
+    public (byte Level, string Label)[] Pads { get; } = new (byte, string)[Panel.PadCount];
+    public Dictionary<PanelButton, (bool Lit, string Label)> Buttons { get; } = [];
+    public void SetPadsActive(bool active) => PadsActive = active;
+    public void SetPad(int pad, byte level, string label) => Pads[pad] = (level, label);
+    public void SetButton(PanelButton button, bool lit, string label) => Buttons[button] = (lit, label);
 }
 
 internal static class TempDirs

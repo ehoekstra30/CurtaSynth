@@ -43,6 +43,21 @@ public sealed class PatchRegistry
     /// <summary>The whole patch as engine commands (for the live engine or an offline render).</summary>
     public IReadOnlyList<EngineCommand> Commands() => _controls.Select(c => c.Command!.Value).ToArray();
 
+    /// <summary>A patch file (null = INIT) as engine commands, leaving the live patch as it is.</summary>
+    public EngineCommand[] CommandsOf(PatchFile? patch)
+    {
+        int[] live = Snapshot(); // borrow the controls to translate the file, then put the live patch back
+        try
+        {
+            Apply(patch ?? new PatchFile());
+            return [.. Commands()];
+        }
+        finally
+        {
+            Restore(live);
+        }
+    }
+
     public PatchFile ToFile(string name)
     {
         var file = new PatchFile { Name = name };

@@ -4,6 +4,7 @@ using CurtaSynth.Audio;
 using CurtaSynth.Content;
 using CurtaSynth.Engine;
 using CurtaSynth.Engine.Create;
+using CurtaSynth.Engine.Groove;
 using CurtaSynth.Hal;
 using CurtaSynth.Ui;
 
@@ -27,9 +28,10 @@ internal static class Snapshot
         var content = ContentLibrary.Load(decoders: MiniaudioDecoder.IsAvailable() ? new Decoders([new WavDecoder(), new MiniaudioDecoder()]) : null);
         var engine = new SynthEngine(rate, content);
         var project = new ProjectHost(rate, content);
-        engine.MixIn = project.MixIn;
+        var groove = new GrooveHost(rate, content);
+        engine.MixIn = new MixInGroup(project.MixIn, groove.MixIn);
         var panel = new DesktopPanel();
-        var ui = new UiRoot(engine, panel, content, new OfflineRenderer(content), new CurtaSynth.Midi.MidiRouter(engine), build, startInMenu: menu, project: project);
+        var ui = new UiRoot(engine, panel, content, new OfflineRenderer(content), new CurtaSynth.Midi.MidiRouter(engine), build, startInMenu: menu, project: project, groove: groove);
 
         var held = new List<int>();
         double seconds = 1; // "t:4" renders 4 s of frames before the picture (let a scene play)
@@ -44,6 +46,16 @@ internal static class Snapshot
             else if (parts[0] == "play")
             {
                 ui.HandleEvent(ControlEvent.ButtonEvent(PanelButton.Play, true));
+            }
+            else if (parts[0] is "pad" or "hold")
+            {
+                // "pad:0" taps a trig pad, "hold:0" keeps it down (GROOVE)
+                ui.HandleEvent(ControlEvent.PadEvent(int.Parse(parts[1]), true));
+                if (parts[0] == "pad") ui.HandleEvent(ControlEvent.PadEvent(int.Parse(parts[1]), false));
+            }
+            else if (parts[0] is "rec" or "track" or "pattern" or "keys")
+            {
+                ui.HandleEvent(ControlEvent.ButtonEvent(Enum.Parse<PanelButton>(parts[0] == "rec" ? nameof(PanelButton.Record) : parts[0], ignoreCase: true), true));
             }
             else if (parts[0] == "t")
             {

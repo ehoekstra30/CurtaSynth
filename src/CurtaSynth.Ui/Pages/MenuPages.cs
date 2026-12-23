@@ -7,10 +7,10 @@ namespace CurtaSynth.Ui.Pages;
 /// <summary>
 /// Main menu, kept as a calm splash so a fresh start isn't overwhelming:
 /// - the main screen shows the CURTASYNTH logo in a chunky 3D videocassette style (solid faces,
-///   striped extrusion falling down-right) over the four workflows on its
+///   striped extrusion falling down-right) over the first four workflows on its
 ///   knobs: LIBRARY, SYNTH, CREATE, AMP;
 /// - the second screen shows a slowly turning wireframe cube with squares orbiting it (leaving
-///   phosphor trails), over SETTINGS on knob 5.
+///   phosphor trails), over GROOVE and SETTINGS on knobs 5 and 6.
 /// The workflows fill the knobs from the left; SETTINGS always comes last, so a new workflow
 /// goes in just before it and SETTINGS moves one knob right.
 /// Click a knob to enter its workflow.
@@ -18,7 +18,7 @@ namespace CurtaSynth.Ui.Pages;
 public sealed class MenuPage : ParamPage
 {
     private const double FadeLevelsPerSecond = 45;
-    private static readonly Workflow[] Targets = [Workflow.Library, Workflow.Synth, Workflow.Create, Workflow.Amp, Workflow.Settings];
+    private static readonly Workflow[] Targets = [Workflow.Library, Workflow.Synth, Workflow.Create, Workflow.Amp, Workflow.Groove, Workflow.Settings];
 
     private readonly IMidiStatus? _midi;
     private readonly string? _audioProblem;
@@ -35,8 +35,9 @@ public sealed class MenuPage : ParamPage
         ParamControl.Button("SYNTH", () => ("SYNTH", "SOUNDS")),
         ParamControl.Button("CREATE", () => ("CREATE", "TRACKS")),
         ParamControl.Button("AMP", () => ("AMP", "GUITAR")),
+        ParamControl.Button("GROOVE", () => ("GROOVE", "BEATS")),
         ParamControl.Button("SETTINGS", () => ("SET", "SYSTEM")),
-        null, null, null);
+        null, null);
 
     public override string Title => PageKeys.Menu;
 

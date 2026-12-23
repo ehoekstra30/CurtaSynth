@@ -5,6 +5,7 @@ using CurtaSynth.Hal;
 using CurtaSynth.Ui;
 using CurtaSynth.Ui.Create;
 using CurtaSynth.Ui.Pages;
+using CurtaSynth.Ui.Patches;
 
 namespace CurtaSynth.Engine.Tests;
 
@@ -108,7 +109,7 @@ public sealed class CreateUiTests : IDisposable
     {
         Click(0);
         Turn(0, 2);                                       // TYPE: SYNTH → the list of banks
-        Assert.Equal(["STOCK/", "KEYS+WINDS/", "STRINGS/", "TUNED PERC/", "PADS/", "GRAINS/", "NATURE/", "USER/"], SourceList());
+        Assert.Equal([.. FactoryPatches.Banks.Select(b => b + "/"), "USER/"], SourceList());
         Click(1);                                         // open STOCK
         Assert.Equal("..", SourceList()[0]);
         Turn(1, 2);                                       // a factory patch
@@ -409,7 +410,7 @@ public sealed class CreateUiTests : IDisposable
         Turn(0, 1);                                       // L2: a synth layer
         Click(0);
         Turn(0, 2);                                       // TYPE: SYNTH → the list of banks
-        Turn(1, 1);                                       // KEYS+WINDS/
+        Turn(1, Array.IndexOf(FactoryPatches.Banks, "KEYS+WINDS")); // KEYS+WINDS/
         Click(1);
         Assert.StartsWith("KEYS+WINDS/", P.Layer.PatchName);
     }

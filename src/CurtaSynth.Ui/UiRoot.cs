@@ -2,6 +2,7 @@ using CurtaSynth.Content;
 using CurtaSynth.Core;
 using CurtaSynth.Hal;
 using CurtaSynth.Ui.Create;
+using CurtaSynth.Ui.Groove;
 using CurtaSynth.Ui.Pages;
 using CurtaSynth.Ui.Params;
 using CurtaSynth.Ui.Patches;
@@ -10,7 +11,7 @@ namespace CurtaSynth.Ui;
 
 /// <summary>
 /// Top of the UI: owns the pages, routes input, draws the shared chrome, and navigates.
-/// Pages are grouped into workflows (menu, library, synth, create, settings, pedal). The page encoder
+/// Pages are grouped into workflows (menu, library, synth, create, amp, groove, settings). The page encoder
 /// turns through the current workflow's pages; clicking it goes back along the jump history,
 /// to the workflow's first page, and from there to the main menu. MENU goes there directly.
 /// </summary>
@@ -41,7 +42,7 @@ public sealed class UiRoot : INavigator
     /// <param name="startInMenu">Start on the main menu (the app) rather than in the synth (tests, tools).</param>
     public UiRoot(IEngineLink engine, IPanelFeedback panel, ContentLibrary content, IOfflineRenderer? renderer = null,
         IMidiStatus? midi = null, string? build = null, bool startInMenu = false, string? audioProblem = null,
-        IProjectHost? project = null)
+        IProjectHost? project = null, IGrooveHost? groove = null)
     {
         _panel = panel;
         _midi = midi;
@@ -69,11 +70,24 @@ public sealed class UiRoot : INavigator
         Session.Applied += OnPatchApplied;
         var settings = Settings = SystemSettings.Load(content.Root);
         Project = new ProjectSession(project, content, registry, Session.Library);
-        Notes.Route = () => _workflow == Workflow.Create ? Project.KeyboardTarget() : null;
+        Groove = new GrooveSession(groove, content, registry, Session.Library);
+        Notes.Route = () => _workflow switch
+        {
+            Workflow.Create => Project.KeyboardTarget(),
+            Workflow.Groove => Groove.KeyboardTarget(),
+            _ => null,
+        };
+        if (midi is not null && groove is not null)
+            midi.NoteRoute = c => // on the MIDI thread; only asked for a note-off if it took the note-on
+            {
+                if (c.Type == EngineCommandType.NoteOn && !Volatile.Read(ref _midiToGroove)) return false;
+                Groove.MidiNote(c);
+                return true;
+            };
         Session.Intercept = macros.TryLearn; // macro LEARN claims the next knob turned anywhere
         macros.Learned += m => GoTo(PageKeys.MacroEdit(m));
         _engine = engine;
-        _scope = new ScopeView(engine, Notes, () => Osc.Pitch.Value);
+        _scope = new ScopeView(() => _workflow == Workflow.Groove && groove is not null ? groove.Monitor.Scope : engine.Scope, engine.SampleRate, Notes, () => Osc.Pitch.Value);
         var namePage = NamePage.Create(engine);
 
         Add(Workflow.Menu, [MenuPage.Create(engine, midi, audioProblem)]);
@@ -111,6 +125,24 @@ public sealed class UiRoot : INavigator
             LivePage.Create(engine, Project),
             ProjectSettingsPage.Create(engine, Project, projectName),
             projectName,
+        ]);
+        // GROOVE: the overview, then the selected track's pages in signal-flow order, then the pattern and the whole groove.
+        var grooveName = TextEntryPage.Create(engine, GrooveKeys.Name, GrooveKeys.File, alwaysVisible: false, 16, "NAME THE GROOVE",
+            done: name => { Groove.Save(name); Back(); }, doneLabel: "SAVE");
+        Add(Workflow.Groove,
+        [
+            GrooveMainPage.Create(engine, Groove),
+            GrooveTrigPage.Create(engine, Groove),
+            GrooveMachinePage.Create(engine, Groove),
+            new GrooveSourcePage(engine, Groove),
+            GrooveFilterPage.Create(engine, Groove),
+            GrooveAmpPage.Create(engine, Groove),
+            GrooveLfoPage.Create(engine, Groove),
+            GroovePatternPage.Create(engine, Groove),
+            GrooveChainPage.Create(engine, Groove),
+            GrooveMixPage.Create(engine, Groove),
+            GrooveFilePage.Create(engine, Groove, grooveName),
+            grooveName,
         ]);
         Add(Workflow.Settings,
         [
@@ -191,6 +223,12 @@ public sealed class UiRoot : INavigator
     /// <summary>The open CREATE project.</summary>
     public ProjectSession Project { get; }
 
+    /// <summary>The open groove.</summary>
+    public GrooveSession Groove { get; }
+
+    private bool _midiToGroove;       // read on the MIDI thread
+    private bool _playsGroove;        // what PLAY starts outside CREATE and GROOVE: the one used last
+
     /// <summary>The whole patch changed (load, undo, A/B): pages may appear or vanish and every ring may move.</summary>
     private void OnPatchApplied()
     {
@@ -243,14 +281,24 @@ public sealed class UiRoot : INavigator
             HandlePageKnob(e);
             return;
         }
+        if (e.Kind == ControlKind.Pad)
+        {
+            if (_workflow == Workflow.Groove || !e.Pressed) Groove.HandlePad(e.Index, e.Pressed, (e.Modifiers & ControlModifiers.Shift) != 0);
+            return;
+        }
         if (e is { Kind: ControlKind.Button, Pressed: true })
         {
+            if (_workflow == Workflow.Groove && Groove.HandleButton((PanelButton)e.Index, (e.Modifiers & ControlModifiers.Shift) != 0))
+            {
+                _playsGroove = true;
+                return;
+            }
             switch ((PanelButton)e.Index)
             {
                 case PanelButton.Menu: Macros.CancelLearn(); Enter(Workflow.Menu); return;
                 case PanelButton.OctaveDown: Notes.ShiftOctave(-1); return;
                 case PanelButton.OctaveUp: Notes.ShiftOctave(+1); return;
-                case PanelButton.Play: Project.TogglePlay(); return; // the scene plays from anywhere
+                case PanelButton.Play: TogglePlay(); return; // the transport works from anywhere
             }
         }
 
@@ -258,10 +306,53 @@ public sealed class UiRoot : INavigator
         RefreshVisible(); // e.g. MODEL changed: the page list (and the page knob's ring) changes with it
     }
 
+    /// <summary>
+    /// PLAY outside GROOVE (which handles its own). In CREATE it's the scene's. Elsewhere it stops
+    /// whatever is playing, or starts what was used last.
+    /// </summary>
+    private void TogglePlay()
+    {
+        if (_workflow != Workflow.Create)
+        {
+            if (Groove.IsPlaying || Project.IsPlaying)
+            {
+                if (Groove.IsPlaying) Groove.TogglePlay();
+                if (Project.IsPlaying) Project.TogglePlay();
+                return;
+            }
+            if (_playsGroove)
+            {
+                Groove.TogglePlay();
+                return;
+            }
+        }
+        _playsGroove = false;
+        Project.TogglePlay();
+    }
+
+    /// <summary>The pads and the buttons' lights: GROOVE's own, or the same everywhere else.</summary>
+    private void ShowPanel()
+    {
+        if (_workflow == Workflow.Groove)
+        {
+            Groove.ShowPanel(_panel);
+            return;
+        }
+        _panel.SetPadsActive(false);
+        foreach (PanelButton b in (ReadOnlySpan<PanelButton>)[PanelButton.Record, PanelButton.Track, PanelButton.Pattern, PanelButton.Keys])
+            _panel.SetButton(b, false, "");
+        _panel.SetButton(PanelButton.OctaveDown, false, "OCT -");
+        _panel.SetButton(PanelButton.OctaveUp, false, "OCT +");
+        bool playing = Project.IsPlaying || Groove.IsPlaying;
+        _panel.SetButton(PanelButton.Play, playing, playing ? "STOP" : "PLAY");
+    }
+
     public void Update(double dt)
     {
         Browser?.Update(); // start previews whose files have finished decoding
         Project.Update();  // finished sample decodes and exports
+        Groove.Update(dt); // the same, plus the playing pattern and recorded notes
+        ShowPanel();
         // MIDI notes skip the UI on their way to the engine; pick them up for the displays.
         if (_midi?.LastNote is int note && note != _lastMidiNote)
         {
@@ -333,6 +424,7 @@ public sealed class UiRoot : INavigator
         side.FillRect(0, 0, side.Width, HeaderHeight, 0);
         DotFont.DrawRight(side, side.Width - 4, 3, status, level);
         side.HLine(0, HeaderHeight - 1, side.Width, 5);
+        _scope.FixedTimebase = _workflow == Workflow.Groove && !Groove.KeysOn ? 60f : null;
         _scope.Render(side, ScopeTop, ScopeHeight);
         DrawPatchName(side);
         side.HLine(0, SideBodyTop - 2, side.Width, 3);
@@ -343,7 +435,8 @@ public sealed class UiRoot : INavigator
     private void DrawPatchName(Framebuffer side)
     {
         // In CREATE the keys play the selected layer: name what they play, not the live patch.
-        string name = _workflow == Workflow.Create && Project.KeysPlayLayer ? $"L{Project.Selected + 1} {Project.Layer.Title}"
+        string name = _workflow == Workflow.Groove ? $"T{Groove.TrackIndex + 1} {Groove.Track.Title}"
+            : _workflow == Workflow.Create && Project.KeysPlayLayer ? $"L{Project.Selected + 1} {Project.Layer.Title}"
             : Session.IsModified ? Session.Name + " *" : Session.Name;
         int width = DotFont.Measure(name);
         side.FillRect(side.Width - width - 8, ScopeTop + 2, width + 6, 10, 0);
@@ -358,6 +451,11 @@ public sealed class UiRoot : INavigator
         {
             level = Framebuffer.Max;
             return $"LEARN M{m + 1}.{slot + 1}: TURN A KNOB";
+        }
+        if (_workflow == Workflow.Groove && Groove.HeldStep >= 0)
+        {
+            level = Framebuffer.Max;
+            return $"LOCK STEP {Groove.HeldStep + 1}  {MainIndex() + 1}/{_visible.Count}";
         }
         string octave = Notes.Octave switch { 0 => "OCT 0", > 0 => $"OCT +{Notes.Octave}", _ => $"OCT {Notes.Octave}" };
         if (_workflow == Workflow.Create && Project.KeysPlayLayer) octave = $"KEYS L{Project.Selected + 1}  {octave}"; // keyboard plays this layer
@@ -445,6 +543,7 @@ public sealed class UiRoot : INavigator
             _findTag.SetChoiceCount(Browser.Library.AllTags.Count + 1); // include tags made since
         _current = page;
         _workflow = _workflowOf[page];
+        Volatile.Write(ref _midiToGroove, _workflow == Workflow.Groove);
         _clearPending = true;
         RefreshVisible(); // leaving may hide a page (NAME), changing the list and the page ring
         EnterCurrentPage();

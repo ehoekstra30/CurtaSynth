@@ -12,6 +12,8 @@ It looks and plays like a piece of hardware, with two dot-matrix screens, encode
 - **Ambient beds.** Layer looping soundscapes such as rain, wind, ocean, crickets and campfire,
   and scatter one-shot hits over them (drops, birds, animal calls, hand percussion).
 - **Sequencer.** Build patterns over several bars and play them back.
+- **Groovebox.** Eight tracks of drum machines, samples and synth patches on 16 trig pads, with a
+  different value for any knob on any step, conditional trigs, retrigs, fills and pattern chains.
 - **Effects.** Run the sound through the effects chain, including reverb.
 
 ## Two versions

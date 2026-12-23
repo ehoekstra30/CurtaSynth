@@ -10,7 +10,7 @@ namespace CurtaSynth.Ui.Pages;
 /// several crossings per cycle hold still instead of jumping between them. The timebase shows
 /// about three cycles of the lowest held note (or the last played one).
 /// </summary>
-internal sealed class ScopeView(IEngineLink engine, NoteInput notes, Func<float> fineCents)
+internal sealed class ScopeView(Func<SampleRing> source, int sampleRate, NoteInput notes, Func<float> fineCents)
 {
     private const float GainPerPixel = 0.69f; // full scale (±1) spans most of the height
     private const int CyclesShown = 3;
@@ -22,7 +22,10 @@ internal sealed class ScopeView(IEngineLink engine, NoteInput notes, Func<float>
 
     private float Frequency => Tuning.NoteToHz((notes.LastNote ?? Tuning.A4) + fineCents() / 100f);
 
-    private float TimebaseFrequency =>
+    /// <summary>Set for audio that isn't one note (GROOVE): a fixed timebase in Hz, and no note readout.</summary>
+    public float? FixedTimebase { get; set; }
+
+    private float TimebaseFrequency => FixedTimebase ??
         Tuning.NoteToHz((notes.LowestHeld ?? notes.LastNote ?? Tuning.A4) + fineCents() / 100f);
 
     public void Render(Framebuffer fb, int top, int height)
@@ -31,6 +34,7 @@ internal sealed class ScopeView(IEngineLink engine, NoteInput notes, Func<float>
         DrawGraticule(fb, top, height);
         DrawTrace(fb, top, height);
 
+        if (FixedTimebase is not null) return;
         fb.FillRect(2, top + 2, 110, 10, 0);
         string text = notes.LastNote is int note ? $"{Tuning.NoteName(note)}  {Frequency:0.0} HZ" : "PLAY Q 2 W 3 E ...";
         DotFont.Draw(fb, 4, top + 3, text, (byte)(notes.HeldCount > 0 ? Framebuffer.Max : 6));
@@ -51,8 +55,8 @@ internal sealed class ScopeView(IEngineLink engine, NoteInput notes, Func<float>
 
     private void DrawTrace(Framebuffer fb, int top, int height)
     {
-        engine.Scope.ReadLatest(_scope);
-        int window = Math.Clamp((int)(CyclesShown * engine.SampleRate / TimebaseFrequency), 32, _scope.Length / 2);
+        source().ReadLatest(_scope);
+        int window = Math.Clamp((int)(CyclesShown * sampleRate / TimebaseFrequency), 32, _scope.Length / 2);
         if (_last.Length != fb.Width) { _last = new float[fb.Width]; _lastWindow = 0; }
         int start = FindTrigger(window, fb.Width);
         int mid = top + height / 2;

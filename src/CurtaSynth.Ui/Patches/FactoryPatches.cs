@@ -1,4 +1,5 @@
 using CurtaSynth.Core;
+using static CurtaSynth.Ui.Patches.PatchBuilder;
 
 namespace CurtaSynth.Ui.Patches;
 
@@ -7,11 +8,13 @@ namespace CurtaSynth.Ui.Patches;
 /// The first few show off each synthesis model; the rest are stock instruments, pads and grain
 /// soundscapes built on the Factory samples (content/Samples/Stock, installed into the
 /// user's Samples folder). Samples are referenced by name; a missing one loads as a warning.
+/// The banks played by the synth models alone are in <see cref="SynthPatches"/>.
 /// </summary>
 public static class FactoryPatches
 {
     /// <summary>Read-only factory banks, in browsing order. FACTORY also holds INIT.</summary>
-    public static readonly string[] Banks = [PatchLibrary.FactoryBank, "KEYS+WINDS", "STRINGS", "TUNED PERC", "PADS", "GRAINS", "NATURE"];
+    public static readonly string[] Banks =
+        [PatchLibrary.FactoryBank, .. SynthPatches.Banks.Select(b => b.Bank), "KEYS+WINDS", "STRINGS", "TUNED PERC", "PADS", "GRAINS", "NATURE"];
 
     private static readonly Dictionary<string, string> BankByName = new()
     {
@@ -32,10 +35,23 @@ public static class FactoryPatches
         ["NIGHT INSECTS"] = "NATURE", ["RAIN CLOUD"] = "NATURE", ["OCEAN BREATH"] = "NATURE", ["CRICKET FIELD"] = "NATURE",
         ["FIRE SPARKS"] = "NATURE", ["WIND VOICES"] = "NATURE", ["TIDE DRUM"] = "NATURE",
         ["STARLING CLOUD"] = "NATURE", ["TOAD CHOIR"] = "NATURE", ["CICADA HAZE"] = "NATURE", ["PURR DRONE"] = "NATURE",
+        ["FELT PIANO"] = "KEYS+WINDS", ["TAPE PIANO"] = "KEYS+WINDS", ["HALL PIANO"] = "KEYS+WINDS", ["TREMOLO EP"] = "KEYS+WINDS",
+        ["BREATHY FLUTE"] = "KEYS+WINDS", ["FLUTE ORGAN"] = "KEYS+WINDS",
+        ["DREAM HARP"] = "STRINGS", ["REVERSE HARP"] = "STRINGS", ["MUTED GUITAR"] = "STRINGS", ["CHORUS GUITAR"] = "STRINGS",
+        ["DULCIMER"] = "STRINGS", ["ZITHER ECHO"] = "STRINGS", ["LOW PSALTERY"] = "STRINGS",
+        ["MUSIC BOX"] = "TUNED PERC", ["CELESTA"] = "TUNED PERC", ["WATER MARIMBA"] = "TUNED PERC", ["ICE CHIMES"] = "TUNED PERC",
+        ["GAMELAN"] = "TUNED PERC",
+        ["PWM PAD"] = "PADS",
+        ["HARP MIST"] = "GRAINS", ["BELL DUST"] = "GRAINS", ["FROZEN GUITAR"] = "GRAINS", ["ORGAN SMEAR"] = "GRAINS",
+        ["SWALLOW SKY"] = "NATURE", ["BROOK"] = "NATURE", ["DUNE WIND"] = "NATURE", ["DISTANT STORM"] = "NATURE", ["OWL WOODS"] = "NATURE",
     };
 
-    /// <summary>Which factory bank a preset lives in (the synth demos stay in FACTORY).</summary>
-    public static string BankOf(PatchFile patch) => BankByName.GetValueOrDefault(patch.Name, PatchLibrary.FactoryBank);
+    private static readonly Dictionary<string, string> SynthBankByName =
+        SynthPatches.Banks.SelectMany(b => b.Patches, (b, p) => (p.Name, b.Bank)).ToDictionary(x => x.Name, x => x.Bank);
+
+    /// <summary>Which factory bank a preset lives in (the synth demos stay in STOCK).</summary>
+    public static string BankOf(PatchFile patch) => SynthBankByName.GetValueOrDefault(patch.Name)
+        ?? BankByName.GetValueOrDefault(patch.Name, PatchLibrary.FactoryBank);
 
     public static IReadOnlyList<PatchFile> All { get; } =
     [
@@ -204,46 +220,53 @@ public static class FactoryPatches
         Patch("PURR DRONE", Grains(0.5f, 0.4f, 15f, 0.5f, 0.03f, 10f, 0.4f, (ParamId.AmpAttack, 2f), (ParamId.FilterCutoff, 1500)),
             source: "CAT PURR"),
         Patch("SHIMMER CLOUD", Grains(0.5f, 0.25f, 40f, 0.5f, 0.05f, 1200f, 0.7f, (ParamId.ReverbDecay, 12f)), source: "SHIMMER E4"),
-    ];
 
-    private static PatchFile Patch(string name, (ParamId Id, float Value)[] values, string? wavetable = null, string? source = null, string? sample = null)
-    {
-        var file = new PatchFile { Name = name };
-        foreach (var (id, value) in values) file.Params[id.ToString()] = value;
-        if (wavetable is not null) file.Content[nameof(ParamId.WtTable)] = wavetable;
-        if (source is not null) file.Content[nameof(ParamId.GrSource)] = source;
-        if (sample is not null) file.Content[nameof(ParamId.SmpSource)] = sample;
-        return file;
-    }
-
-    // ---- shared settings for the sample-based patches (Factory samples, see content/Samples/Stock) ----
-
-    /// <summary>A played instrument: the SAMPLER on a multisample set, the recording's own decay, a short release.</summary>
-    private static (ParamId, float)[] Instrument(float release, float reverb, params (ParamId, float)[] extra) =>
-    [
-        (ParamId.OscModel, (int)OscModel.Sampler),
-        (ParamId.AmpAttack, 0.001f), (ParamId.AmpDecay, 1f), (ParamId.AmpSustain, 1f), (ParamId.AmpRelease, release),
-        (ParamId.Spread, 0.2f), (ParamId.ReverbMix, reverb), (ParamId.ReverbDecay, 3f), (ParamId.VelocitySens, 0.6f),
-        .. extra,
-    ];
-
-    /// <summary>A pad on a looping texture or sustained instrument: slow attack, long release, room.</summary>
-    private static (ParamId, float)[] SampledPad(float attack, float release, float reverb, params (ParamId, float)[] extra) =>
-    [
-        (ParamId.OscModel, (int)OscModel.Sampler), (ParamId.SmpLoop, 1),
-        (ParamId.AmpAttack, attack), (ParamId.AmpSustain, 1f), (ParamId.AmpRelease, release),
-        (ParamId.Spread, 0.6f), (ParamId.ChorusMix, 0.25f), (ParamId.ReverbMix, reverb), (ParamId.ReverbDecay, 6f), (ParamId.ReverbSize, 0.85f),
-        .. extra,
-    ];
-
-    /// <summary>A granular soundscape: overlapping grains, slow swell, a big space.</summary>
-    private static (ParamId, float)[] Grains(float position, float size, float density, float spray, float scan, float pitchRandom,
-        float reverb, params (ParamId, float)[] extra) =>
-    [
-        (ParamId.OscModel, (int)OscModel.Granular), (ParamId.GrPosition, position), (ParamId.GrSize, size), (ParamId.GrDensity, density),
-        (ParamId.GrSpray, spray), (ParamId.GrScan, scan), (ParamId.GrPitchRandom, pitchRandom),
-        (ParamId.AmpAttack, 1.5f), (ParamId.AmpSustain, 1f), (ParamId.AmpRelease, 4f),
-        (ParamId.Spread, 0.9f), (ParamId.ReverbMix, reverb), (ParamId.ReverbDecay, 8f), (ParamId.ReverbSize, 0.9f),
-        .. extra,
+        // ---- treated instruments: the same recordings, taken somewhere else ----
+        Patch("FELT PIANO", [.. Instrument(0.5f, 0.2f), (ParamId.AmpAttack, 0.008f), .. Filter(FilterType.LowPass12, 1300), (ParamId.Mod3Amount, 0.5f),
+            .. Route(7, ModSource.Velocity, ModDest.Cutoff, 0.15f), (ParamId.NoiseLevel, 0.004f), (ParamId.NoiseColor, 0.5f), Volume(0.7f)], sample: "PIANO C4"),
+        Patch("TAPE PIANO", [.. Instrument(0.6f, 0.25f), (ParamId.Drift, 0.7f), .. Vibrato(0.6f, 0.005f), .. Filter(FilterType.LowPass12, 3200),
+            .. Crush(1f, 14, 24000, 0.12f), .. Drive(0.4f, 8, 6000, DriveShape.Tube)], sample: "PIANO C4"),
+        Patch("HALL PIANO", [.. Instrument(1.5f, 0.6f), .. Reverb(0.6f, 7f, 0.95f), .. SyncedDelay(0.2f, "1/4", 0.4f, 3000)], sample: "PIANO C4"),
+        Patch("TREMOLO EP", [.. Instrument(0.4f, 0.15f), .. Filter(FilterType.LowPass12, 4500), .. Drive(0.5f, 8, 6000, DriveShape.Tube),
+            .. Tremolo(0.6f, 5f, 1f), .. Chorus(0.15f), Volume(0.65f)], sample: "FM PIANO C4"),
+        Patch("BREATHY FLUTE", [.. Instrument(0.3f, 0.4f), (ParamId.SmpLoop, 1), (ParamId.AmpAttack, 0.12f), (ParamId.NoiseLevel, 0.07f), (ParamId.NoiseColor, 0.3f),
+            .. Filter(FilterType.LowPass12, 3500), .. Vibrato(4.8f, 0.007f), .. SyncedDelay(0.15f, "1/4", 0.3f)], sample: "RECORDER C5"),
+        Patch("FLUTE ORGAN", [.. Instrument(0.3f, 0.4f), (ParamId.SmpLoop, 1), (ParamId.AmpAttack, 0.05f), (ParamId.Osc1Pitch, 1200), .. Osc2(Waveform.Sine, 0, 0.3f),
+            .. Tremolo(0.2f, 5.5f), (ParamId.ReverbDecay, 4f)], sample: "RENAISSANCE ORGAN C4"),
+        Patch("DREAM HARP", [.. Instrument(2.5f, 0.6f), .. Chorus(0.4f, 0.3f, 0.7f), .. SyncedDelay(0.35f, "1/8.", 0.55f, 4000), .. Reverb(0.6f, 8f, 0.95f)], sample: "HARP D4"),
+        Patch("REVERSE HARP", [.. Instrument(0.4f, 0.5f), (ParamId.SmpStart, 0.35f), (ParamId.SmpEnd, 0f), (ParamId.AmpAttack, 0.05f), // START after END: backwards
+            .. SyncedDelay(0.25f, "1/4", 0.4f), (ParamId.ReverbDecay, 5f)], sample: "HARP D4"),
+        Patch("MUTED GUITAR", [.. Instrument(0.06f, 0.12f), .. Amp(0.001f, 0.5f, 0f, 0.06f), .. Filter(FilterType.LowPass12, 1800, 0.15f), .. SyncedDelay(0.25f, "1/8.", 0.35f), Volume(1)],
+            sample: "NYLON GUITAR G3"),
+        Patch("CHORUS GUITAR", [.. Instrument(0.8f, 0.35f), .. Chorus(0.6f, 0.5f, 0.7f), .. SyncedDelay(0.2f, "1/8.", 0.35f), (ParamId.ReverbDecay, 4f)], sample: "NYLON GUITAR G3"),
+        Patch("DULCIMER", [.. Instrument(1.5f, 0.35f), .. Unison(2, 14), (ParamId.Spread, 0.7f), (ParamId.ReverbDecay, 4f)], sample: "STRUMSTICK D4"),
+        Patch("ZITHER ECHO", [.. Instrument(1.2f, 0.35f), .. SyncedDelay(0.4f, "1/8.", 0.5f, 3500), .. Phaser(0.3f, 0.2f, 0.6f, 0.4f, 4), (ParamId.ReverbDecay, 5f)], sample: "DAN TRANH C#4"),
+        Patch("LOW PSALTERY", [.. Instrument(1f, 0.45f), (ParamId.Osc1Pitch, -1200), (ParamId.AmpAttack, 0.2f), .. Filter(FilterType.LowPass12, 2500), .. Vibrato(4.5f, 0.005f),
+            (ParamId.ReverbDecay, 5f), Volume(1)], sample: "BOWED PSALTERY D5"),
+        Patch("MUSIC BOX", [.. Instrument(1.2f, 0.3f), (ParamId.Osc1Pitch, 1200), (ParamId.Drift, 0.3f), .. Amp(0.001f, 1.6f, 0f, 1.2f), .. Filter(FilterType.LowPass12, 7000),
+            .. Reverb(0.3f, 2f, 0.5f), Volume(0.8f)], sample: "GLOCKENSPIEL C7"),
+        Patch("CELESTA", [.. Instrument(1f, 0.3f), .. Filter(FilterType.LowPass12, 3500), .. Osc2(Waveform.Sine, 0, 0.12f), .. Amp(0.002f, 2.5f, 0f, 0.9f), .. Chorus(0.15f)],
+            sample: "GLOCKENSPIEL C7"),
+        Patch("WATER MARIMBA", [.. Instrument(0.6f, 0.4f), .. Phaser(0.7f, 0.4f, 0.8f, 0.6f, 8), .. SyncedDelay(0.35f, "1/8T", 0.5f, 3000), (ParamId.ReverbDecay, 4.5f)], sample: "MARIMBA C5"),
+        Patch("ICE CHIMES", [.. Instrument(3f, 0.6f), (ParamId.Osc1Pitch, 1200), .. Filter(FilterType.HighPass, 500), .. SyncedDelay(0.3f, "1/4", 0.5f), .. Reverb(0.6f, 9f, 0.95f), (ParamId.Spread, 0.7f)],
+            sample: "HAND CHIMES C5"),
+        Patch("GAMELAN", [.. Instrument(1.5f, 0.35f), .. Unison(2, 22), .. Osc2(Waveform.Sine, 1010, 0.35f, OscMod.Ring), (ParamId.Spread, 0.6f), (ParamId.ReverbDecay, 4f), Volume(0.8f)], // paired, beating bars
+            sample: "BALAFON C5"),
+        Patch("PWM PAD", [
+            .. Osc1(Waveform.Square, 0.7f), .. Osc2(Waveform.Square, 10, 0.6f), .. Lfo(2, LfoShape.Triangle, 0.35f), .. Route(7, ModSource.Lfo2, ModDest.PulseWidth, 0.7f), (ParamId.Drift, 0.3f),
+            .. Filter(FilterType.LowPass24, 1600, 0.1f), .. FilterEnv(1.5f, 2f, 0.6f, 2f, 0.2f), .. Amp(0.9f, 1f, 0.9f, 2.5f), (ParamId.Spread, 0.7f), .. Chorus(0.4f), .. Reverb(0.4f, 5f, 0.85f), Volume(0.3f),
+        ]),
+        Patch("HARP MIST", Grains(0.1f, 0.2f, 28f, 0.35f, 0.02f, 6f, 0.7f, (ParamId.ReverbDecay, 11f)), source: "HARP D4"),
+        Patch("BELL DUST", Grains(0.4f, 0.18f, 22f, 0.8f, 0.05f, 4f, 0.65f, (ParamId.DelayMix, 0.3f), (ParamId.DelayFeedback, 0.5f)), source: "BELLS"),
+        Patch("FROZEN GUITAR", Grains(0.08f, 0.35f, 18f, 0.08f, 0f, 5f, 0.6f, (ParamId.FilterCutoff, 4000), Volume(0.45f)), source: "NYLON GUITAR G3"),
+        Patch("ORGAN SMEAR", Grains(0.5f, 0.5f, 14f, 0.4f, 0.04f, 12f, 0.65f, (ParamId.FilterCutoff, 2500), (ParamId.AmpAttack, 2.5f), Volume(0.4f)), source: "ORGAN C4"),
+        Patch("SWALLOW SKY", Grains(0.5f, 0.15f, 30f, 0.9f, 0.1f, 200f, 0.6f, (ParamId.DelayMix, 0.2f), Volume(1)), source: "SWALLOWS"),
+        Patch("BROOK", Grains(0.5f, 0.06f, 70f, 0.9f, 0.2f, 300f, 0.35f, (ParamId.AmpAttack, 0.8f), (ParamId.ReverbDecay, 3f)), source: "STREAM"),
+        // The recording is mostly sub-bass: the high-pass leaves the wind itself.
+        Patch("DUNE WIND", Grains(0.5f, 0.5f, 12f, 0.8f, 0.05f, 60f, 0.6f, (ParamId.ReverbDecay, 10f),
+            (ParamId.FilterType, (int)FilterType.HighPass), (ParamId.FilterCutoff, 160), Volume(1)), source: "DESERT WIND"),
+        Patch("DISTANT STORM", Grains(0.3f, 0.6f, 10f, 0.6f, 0.05f, 100f, 0.6f, (ParamId.FilterCutoff, 1800), (ParamId.ReverbDecay, 10f), (ParamId.EqMix, 1f), (ParamId.EqLow, -5), (ParamId.Lfo2Shape, (int)LfoShape.Drift), (ParamId.Lfo2Rate, 0.15f), (ParamId.Mod4Amount, 0.7f)), source: "THUNDER"),
+        Patch("OWL WOODS", Grains(0.3f, 0.4f, 8f, 0.5f, 0.1f, 80f, 0.6f, (ParamId.DelayMix, 0.3f), (ParamId.DelayTime, 0.7f), (ParamId.DelayFeedback, 0.5f)), source: "OWL 1"),
+        .. SynthPatches.Banks.SelectMany(b => b.Patches),
     ];
 }

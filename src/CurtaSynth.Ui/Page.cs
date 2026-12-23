@@ -13,6 +13,8 @@ public enum Workflow
     Settings,
     /// <summary>Guitar and bass in, through an amp sim and the effects chain (on the way).</summary>
     Amp,
+    /// <summary>The groovebox: 8 tracks of steps with parameter locks, played from pads.</summary>
+    Groove,
 }
 
 /// <summary>Moves between pages. Implemented by <see cref="UiRoot"/>.</summary>

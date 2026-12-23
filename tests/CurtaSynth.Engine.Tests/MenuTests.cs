@@ -26,7 +26,8 @@ public class MenuTests
             (1, Workflow.Synth, PageKeys.Patch),
             (2, Workflow.Create, CurtaSynth.Ui.Create.CreateKeys.Track),
             (3, Workflow.Amp, PageKeys.Amp),
-            (4, Workflow.Settings, PageKeys.System),         // always last: knob 5, under the second screen
+            (4, Workflow.Groove, CurtaSynth.Ui.Groove.GrooveKeys.Groove), // knob 5, under the second screen
+            (5, Workflow.Settings, PageKeys.System),         // always last
         ];
         foreach (var (knob, workflow, first) in choices)
         {

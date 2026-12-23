@@ -20,6 +20,11 @@ public enum ControlKind
     /// <see cref="ControlEvent.Index"/> is the character; see <see cref="TextKeys"/> for editing keys.
     /// </summary>
     Text,
+    /// <summary>
+    /// Trig pad (0..<see cref="Panel.PadCount"/>-1): <see cref="ControlEvent.Pressed"/>. Only while
+    /// the UI shows pads (<see cref="IPanelFeedback.SetPadsActive"/>).
+    /// </summary>
+    Pad,
 }
 
 /// <summary>Editing "characters" carried by <see cref="ControlKind.Text"/> events.</summary>
@@ -39,6 +44,8 @@ public enum ControlModifiers
     None = 0,
     /// <summary>Fine adjustment (desktop: Shift held, hardware: encoder held down).</summary>
     Fine = 1,
+    /// <summary>The same key, on pads and buttons: their second function.</summary>
+    Shift = Fine,
 }
 
 /// <summary>
@@ -57,7 +64,10 @@ public readonly record struct ControlEvent(
         => new(ControlKind.EncoderTurn, encoder, Delta: delta, Modifiers: mods);
 
     public static ControlEvent Push(int encoder, bool pressed) => new(ControlKind.EncoderPush, encoder, Pressed: pressed);
-    public static ControlEvent ButtonEvent(PanelButton button, bool pressed) => new(ControlKind.Button, (int)button, Pressed: pressed);
+    public static ControlEvent ButtonEvent(PanelButton button, bool pressed, ControlModifiers mods = ControlModifiers.None)
+        => new(ControlKind.Button, (int)button, Pressed: pressed, Modifiers: mods);
+    public static ControlEvent PadEvent(int pad, bool pressed, ControlModifiers mods = ControlModifiers.None)
+        => new(ControlKind.Pad, pad, Pressed: pressed, Modifiers: mods);
     public static ControlEvent FaderMove(int fader, float value) => new(ControlKind.Fader, fader, Value: value);
     public static ControlEvent NoteEvent(int note, bool on, float velocity = 1f) => new(ControlKind.Note, note, Pressed: on, Value: velocity);
     public static ControlEvent TextChar(char c) => new(ControlKind.Text, c);

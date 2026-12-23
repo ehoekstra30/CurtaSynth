@@ -22,4 +22,10 @@ public interface IMidiStatus
     float PitchBend { get; }
     float ModWheel { get; }
     bool Sustain { get; }
+
+    /// <summary>
+    /// Takes a note-on (and its note-off) instead of the live synth when it returns true. Called
+    /// on the MIDI thread, so it must not touch UI state.
+    /// </summary>
+    Func<EngineCommand, bool>? NoteRoute { get; set; }
 }

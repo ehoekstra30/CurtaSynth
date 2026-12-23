@@ -139,6 +139,9 @@ public abstract class ParamPage : Page
     /// <summary>Whether clicking this encoder does something; shown as a marker in its cell.</summary>
     protected virtual bool HasClickAction(int encoder) => _controls[encoder]?.ClickTarget?.Invoke() is not null;
 
+    /// <summary>Whether a cell's label is drawn inverted: its value belongs to something special (a GROOVE step's lock).</summary>
+    protected virtual bool IsMarked(int encoder) => false;
+
     public sealed override void Render(Framebuffer fb)
     {
         RenderBody(fb);
@@ -180,7 +183,13 @@ public abstract class ParamPage : Page
             }
 
             var (value, unit) = c.Display;
-            DotFont.DrawCentered(fb, cx, StripTop + 6, LabelOf(i), 8);
+            if (IsMarked(i))
+            {
+                int w = DotFont.Measure(LabelOf(i));
+                fb.FillRect(cx - w / 2 - 2, StripTop + 4, w + 4, 11, Framebuffer.Max);
+                DotFont.DrawCentered(fb, cx, StripTop + 6, LabelOf(i), 0);
+            }
+            else DotFont.DrawCentered(fb, cx, StripTop + 6, LabelOf(i), 8);
             if (HasClickAction(i))
             {
                 // Click marker: a small right-pointing triangle in the cell's top-right corner.

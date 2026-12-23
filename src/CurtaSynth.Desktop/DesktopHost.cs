@@ -54,6 +54,19 @@ internal sealed unsafe class DesktopHost : IDisposable
     private readonly bool[] _keysDown = new bool[PianoLayout.Keys.Length];  // keyboard or mouse, for drawing
     private int _mouseKey = -1;
 
+    // Trig pads, while the UI shows them instead of the piano: two rows of 8 keys.
+    private static readonly SDL_Scancode[] PadKeys =
+    [
+        SDL_Scancode.SDL_SCANCODE_1, SDL_Scancode.SDL_SCANCODE_2, SDL_Scancode.SDL_SCANCODE_3, SDL_Scancode.SDL_SCANCODE_4,
+        SDL_Scancode.SDL_SCANCODE_5, SDL_Scancode.SDL_SCANCODE_6, SDL_Scancode.SDL_SCANCODE_7, SDL_Scancode.SDL_SCANCODE_8,
+        SDL_Scancode.SDL_SCANCODE_Q, SDL_Scancode.SDL_SCANCODE_W, SDL_Scancode.SDL_SCANCODE_E, SDL_Scancode.SDL_SCANCODE_R,
+        SDL_Scancode.SDL_SCANCODE_T, SDL_Scancode.SDL_SCANCODE_Y, SDL_Scancode.SDL_SCANCODE_U, SDL_Scancode.SDL_SCANCODE_I,
+    ];
+    private readonly bool[] _padHeld = new bool[Panel.PadCount];
+    private int _mousePad = -1;
+    private DesktopPanel? _panel;
+    private bool PadsActive => _panel?.PadsActive ?? false;
+
     private int _dragKnob = -1;
     private float _dragTravel;
     private bool _dragTurned;
@@ -91,6 +104,7 @@ internal sealed unsafe class DesktopHost : IDisposable
     /// <param name="midi">Optional: notes held on a MIDI keyboard light the on-screen piano too.</param>
     public void Run(UiRoot ui, DesktopPanel panel, IMidiStatus? midi = null)
     {
+        _panel = panel;
         var clock = Stopwatch.StartNew();
         double last = 0;
         while (true)
@@ -155,10 +169,20 @@ internal sealed unsafe class DesktopHost : IDisposable
                 if (PanelRenderer.HitButton(x, y) is { } button)
                 {
                     if (button == PanelButton.Shift) _shiftLatched = !_shiftLatched;
-                    ui.HandleEvent(ControlEvent.ButtonEvent(button, true));
+                    ui.HandleEvent(ControlEvent.ButtonEvent(button, true, Modifiers));
                     break;
                 }
-                int pianoKey = PanelRenderer.HitPianoKey(x, y);
+                if (PadsActive)
+                {
+                    int pad = PanelRenderer.HitPad(x, y);
+                    if (pad >= 0)
+                    {
+                        _mousePad = pad;
+                        ui.HandleEvent(ControlEvent.PadEvent(pad, true, Modifiers));
+                        break;
+                    }
+                }
+                int pianoKey = PadsActive ? -1 : PanelRenderer.HitPianoKey(x, y);
                 if (pianoKey >= 0)
                 {
                     _mouseKey = pianoKey;
@@ -178,6 +202,11 @@ internal sealed unsafe class DesktopHost : IDisposable
                 {
                     ui.HandleEvent(ControlEvent.NoteEvent(PianoLayout.BaseNote + _mouseKey, false));
                     _mouseKey = -1;
+                }
+                if (_mousePad >= 0)
+                {
+                    ui.HandleEvent(ControlEvent.PadEvent(_mousePad, false));
+                    _mousePad = -1;
                 }
                 if (_dragKnob >= 0 && !_dragTurned && _dragTravel < ClickSlop)
                 {
@@ -223,7 +252,19 @@ internal sealed unsafe class DesktopHost : IDisposable
             return true; // in text mode every key types (Esc cancels instead of quitting)
         }
 
+        int pad = Array.IndexOf(PadKeys, sc);
+        if (pad >= 0 && (_padHeld[pad] || (PadsActive && down && !key.repeat)))
+        {
+            // As for the piano: no auto-repeat, and a pad that went down comes up even if the piano is back.
+            if (_padHeld[pad] != down)
+            {
+                _padHeld[pad] = down;
+                ui.HandleEvent(ControlEvent.PadEvent(pad, down, Modifiers));
+            }
+            return true;
+        }
         int pianoKey = PianoLayout.IndexOf(sc);
+        if (pianoKey >= 0 && PadsActive && !_keyHeld[pianoKey]) return true;
         if (pianoKey >= 0)
         {
             // Ignore auto-repeat: a held key is one sustained note.
@@ -267,6 +308,11 @@ internal sealed unsafe class DesktopHost : IDisposable
         if (sc == SDL_Scancode.SDL_SCANCODE_TAB) ui.HandleEvent(ControlEvent.ButtonEvent(PanelButton.Menu, true));
         if (sc == SDL_Scancode.SDL_SCANCODE_DOWN) ui.HandleEvent(ControlEvent.ButtonEvent(PanelButton.OctaveDown, true));
         if (sc == SDL_Scancode.SDL_SCANCODE_UP) ui.HandleEvent(ControlEvent.ButtonEvent(PanelButton.OctaveUp, true));
+        // Groovebox buttons (the UI ignores them elsewhere)
+        if (sc == SDL_Scancode.SDL_SCANCODE_RETURN) ui.HandleEvent(ControlEvent.ButtonEvent(PanelButton.Record, true, Modifiers));
+        if (sc == SDL_Scancode.SDL_SCANCODE_X) ui.HandleEvent(ControlEvent.ButtonEvent(PanelButton.Track, true));
+        if (sc == SDL_Scancode.SDL_SCANCODE_V) ui.HandleEvent(ControlEvent.ButtonEvent(PanelButton.Pattern, true));
+        if (sc == SDL_Scancode.SDL_SCANCODE_N) ui.HandleEvent(ControlEvent.ButtonEvent(PanelButton.Keys, true));
         if (sc == SDL_Scancode.SDL_SCANCODE_SPACE) ui.HandleEvent(ControlEvent.ButtonEvent(PanelButton.Play, true));
         return true;
     }
@@ -312,6 +358,12 @@ internal sealed unsafe class DesktopHost : IDisposable
             ui.HandleEvent(ControlEvent.NoteEvent(PianoLayout.BaseNote + i, false));
         }
         if (_mouseKey >= 0) ui.HandleEvent(ControlEvent.NoteEvent(PianoLayout.BaseNote + _mouseKey, false));
+        for (int i = 0; i < _padHeld.Length; i++)
+        {
+            if (_padHeld[i] || _mousePad == i) ui.HandleEvent(ControlEvent.PadEvent(i, false));
+            _padHeld[i] = false;
+        }
+        _mousePad = -1;
         for (int i = 0; i < _pushEncoder.Length; i++)
         {
             if (_pushEncoder[i] < 0) continue;

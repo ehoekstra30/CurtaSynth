@@ -30,6 +30,12 @@ public static class Panel
 
     /// <summary>All endless encoders, parameter encoders first.</summary>
     public const int EncoderCount = ParamEncoderCount + 1;
+
+    /// <summary>
+    /// Trig pads, two rows of 8. The desktop shows them in place of the piano while the UI wants
+    /// them; hardware has the keypad matrix. Optional: whatever they do has a way on the encoders.
+    /// </summary>
+    public const int PadCount = 16;
 }
 
 public enum PanelButton
@@ -39,8 +45,16 @@ public enum PanelButton
     OctaveUp,
     /// <summary>Back to the main menu from anywhere.</summary>
     Menu,
-    /// <summary>Project transport: start / stop the CREATE project.</summary>
+    /// <summary>Transport: start / stop the CREATE project, or the groove while in GROOVE.</summary>
     Play,
+    /// <summary>GROOVE: the pads edit the steps (grid recording). With Shift: record playing live.</summary>
+    Record,
+    /// <summary>GROOVE: the next pad picks a track (1–8) or mutes one (9–16).</summary>
+    Track,
+    /// <summary>GROOVE: the next pad picks a pattern. With Shift: adds it to the chain.</summary>
+    Pattern,
+    /// <summary>GROOVE: swaps the pads for the piano, which plays the selected track.</summary>
+    Keys,
 }
 
 /// <summary>
@@ -54,6 +68,15 @@ public interface IPanelFeedback
 
     /// <summary>Short label for an encoder (future per-control mini LCDs).</summary>
     void SetEncoderLabel(int encoder, string label);
+
+    /// <summary>Whether the pads are in use (the desktop then shows them instead of the piano).</summary>
+    void SetPadsActive(bool active);
+
+    /// <summary>A pad's light, 0..<see cref="Panel.Levels"/>-1, and what it does.</summary>
+    void SetPad(int pad, byte level, string label);
+
+    /// <summary>A button's light and label. An empty label means it does nothing here.</summary>
+    void SetButton(PanelButton button, bool lit, string label);
 }
 
 public static class IPanelFeedbackExtensions

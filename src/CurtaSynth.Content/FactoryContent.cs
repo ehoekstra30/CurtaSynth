@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace CurtaSynth.Content;
@@ -8,13 +9,25 @@ namespace CurtaSynth.Content;
 /// they behave like any other sample (browse, tag, use in patches and CREATE).
 ///
 /// Copying happens once per factory <see cref="Version"/>: files the user already has are never
-/// overwritten, and a file the user deleted only comes back with a newer factory set.
+/// overwritten, and a file the user deleted only comes back with a newer factory set. The one
+/// exception is a corrected factory file (<see cref="Superseded"/>), and only if the user never changed it.
 /// </summary>
 public static class FactoryContent
 {
     /// <summary>Bump when files are added to or changed in content/Samples/Stock.</summary>
-    public const string Version = "5";
+    public const string Version = "6";
     public const string Folder = "Stock";
+
+    /// <summary>
+    /// SHA-256 of old factory files that were since corrected, by path inside the stock folder
+    /// (with '/'). An installed copy that still matches is replaced by the corrected file.
+    /// </summary>
+    private static readonly Dictionary<string, string> Superseded = new()
+    {
+        // Version 6: the recording was 38 cents sharp.
+        ["Instruments/DAN TRANH/DAN TRANH C#4.wav"] = "D2EF1EFC114BBBC791DD16DF824AE652359763CA145A419248C4DD3262D6A5B2",
+    };
+
     private const string OldFolder = "Factory"; // name before 2026-11-30
     private const string Marker = ".factory-version";
 
@@ -48,10 +61,11 @@ public static class FactoryContent
             int copied = 0;
             foreach (string file in Directory.EnumerateFiles(shipped, "*", SearchOption.AllDirectories))
             {
-                string dest = Path.Combine(target, Path.GetRelativePath(shipped, file));
-                if (File.Exists(dest)) continue;
+                string relative = Path.GetRelativePath(shipped, file);
+                string dest = Path.Combine(target, relative);
+                if (File.Exists(dest) && !IsSuperseded(relative, dest)) continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                File.Copy(file, dest);
+                File.Copy(file, dest, overwrite: true);
                 copied++;
             }
             Directory.CreateDirectory(target);
@@ -62,6 +76,13 @@ public static class FactoryContent
         {
             return 0; // read-only or full disk: the app still runs, just without the factory set
         }
+    }
+
+    private static bool IsSuperseded(string relative, string installed)
+    {
+        if (!Superseded.TryGetValue(relative.Replace('\\', '/'), out string? oldHash)) return false;
+        using FileStream stream = File.OpenRead(installed);
+        return Convert.ToHexString(SHA256.HashData(stream)) == oldHash;
     }
 
     private static void RelocateSpritePilotIndex(string root)

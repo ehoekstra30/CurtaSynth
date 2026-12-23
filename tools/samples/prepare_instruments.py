@@ -40,6 +40,8 @@ SETTINGS = {
     "RENAISSANCE ORGAN": dict(seconds=2.5, loop=True, octave=1), "BALAFON": dict(seconds=2.5, octave=1),
     "MBIRA": dict(seconds=4.0, octave=1), "FM PIANO": dict(seconds=4.0, octave=0),  # the TX81Z is named as heard
 }
+# Cents to shift single recordings that were played out of tune (measured on the built file).
+RETUNE = {("DAN TRANH", "C#4"): -38}
 # Seconds kept per hit set (untuned one-shots).
 HIT_SECONDS = {"GONG": 9.0, "FRAME DRUM": 2.0, "SLIT DRUM": 2.0, "FINGER CYMBALS": 5.0, "OCEAN DRUM": 8.0}
 NOTE = re.compile(r"(?:^|_)([A-G]#?\d)(?=[_.])")
@@ -110,6 +112,19 @@ def process(x, rate, note, seconds, loop=False, octave=0):
     return x * (0.7 / max(1e-9, np.max(np.abs(x))))  # −3 dBFS
 
 
+def retune(x, cents):
+    """Shifts the pitch by resampling (windowed sinc, 64 points). For small corrections: no anti-alias filter."""
+    half = 32
+    pos = np.arange(0, len(x) - 1, 2 ** (cents / 1200))
+    base = np.floor(pos).astype(int)
+    padded = np.pad(x, half)
+    y = np.zeros(len(pos))
+    for k in range(-half + 1, half + 1):
+        d = pos - (base + k)
+        y += padded[base + k + half] * np.sinc(d) * np.i0(8 * np.sqrt(np.maximum(0, 1 - (d / half) ** 2))) / np.i0(8)
+    return y
+
+
 def main():
     args = sys.argv[1:]
     download = "--download" in args
@@ -136,6 +151,8 @@ def main():
             note = named[:-1] + str(int(named[-1]) + SETTINGS[inst]["octave"])  # the pitch you hear
             x, rate = read_wav(src)
             y = process(x, rate, note, **SETTINGS[inst])
+            if (inst, note) in RETUNE:
+                y = retune(y, RETUNE[inst, note])
             out = os.path.join(OUT, inst, f"{inst} {note}.wav")
             write_wav16(out, y, rate)
             print(f"{out[len(ROOT) + 1:]}  {len(y) / rate:.1f} s")

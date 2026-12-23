@@ -48,6 +48,7 @@ internal sealed class PanelRenderer
     private static readonly uint BlackKey = Canvas.Rgb(30, 30, 34);
     private static readonly uint KeyEdge = Canvas.Rgb(12, 12, 14);
 
+    // Labels are the UI's to change (DesktopPanel.Buttons); these are for buttons it never mentions.
     private static readonly (PanelButton Button, string Label)[] Buttons =
     [
         (PanelButton.Menu, "MENU"),
@@ -55,7 +56,14 @@ internal sealed class PanelRenderer
         (PanelButton.OctaveDown, "OCT -"),
         (PanelButton.OctaveUp, "OCT +"),
         (PanelButton.Play, "PLAY"),
+        (PanelButton.Record, ""),
+        (PanelButton.Track, ""),
+        (PanelButton.Pattern, ""),
+        (PanelButton.Keys, ""),
     ];
+
+    private const int PadColumns = 8, PadRows = Panel.PadCount / PadColumns, PadGap = 8;
+    private const int PadW = (PianoW + PadGap) / PadColumns - PadGap, PadH = (PianoH + PadGap) / PadRows - PadGap;
 
     private readonly uint[] _dotPalette = new uint[Panel.Levels];
     private readonly uint[] _gapPalette = new uint[Panel.Levels];
@@ -112,6 +120,20 @@ internal sealed class PanelRenderer
         return null;
     }
 
+    /// <summary>The pads sit where the piano is, two rows of 8.</summary>
+    private static (int X, int Y) PadPos(int pad) =>
+        (PianoX + pad % PadColumns * (PadW + PadGap), PianoY + pad / PadColumns * (PadH + PadGap));
+
+    public static int HitPad(float x, float y)
+    {
+        for (int i = 0; i < Panel.PadCount; i++)
+        {
+            var (px, py) = PadPos(i);
+            if (x >= px && x < px + PadW && y >= py && y < py + PadH) return i;
+        }
+        return -1;
+    }
+
     /// <summary>Screen rectangle of piano key <paramref name="index"/> (see <see cref="PianoLayout.Keys"/>).</summary>
     private static (int X, int Y, int W, int H) KeyRect(int index)
     {
@@ -143,8 +165,16 @@ internal sealed class PanelRenderer
         for (int i = 0; i < Panel.EncoderCount; i++) DrawKnob(c, i, panel.Rings[i], panel.Labels[i]);
         for (int i = 0; i < Buttons.Length; i++)
         {
-            bool lit = Buttons[i].Button == PanelButton.Shift && shiftActive;
-            DrawButton(c, i, Buttons[i].Label, lit);
+            var (lit, label) = panel.Buttons.TryGetValue(Buttons[i].Button, out var shown) ? shown : (false, Buttons[i].Label);
+            if (label.Length > 0) DrawButton(c, i, label, lit || (Buttons[i].Button == PanelButton.Shift && shiftActive));
+        }
+        if (panel.PadsActive)
+        {
+            for (int i = 0; i < Panel.PadCount; i++) DrawPad(c, i, panel.Pads[i].Level, panel.Pads[i].Label);
+            DrawText(c, ScreenX, LegendY,
+                "PADS 1-8 Q-I  KNOBS A/S D/F G/H J/K, PUSH Z C B M (CTRL 5-8)  PAGE L/; .  ENTER REC (SHIFT LIVE)  X TRACK  V PATTERN  N KEYS  UP/DN BAR  SPACE PLAY",
+                2, Legend);
+            return;
         }
         DrawPiano(c, keysDown);
         DrawText(c, ScreenX, LegendY,
@@ -207,6 +237,18 @@ internal sealed class PanelRenderer
                 uint ink = down ? KeyEdge : black ? Legend : Canvas.Rgb(70, 70, 76);
                 DrawTextCentered(c, x + w / 2, y + h - 26, label, 2, ink);
             }
+    }
+
+    private void DrawPad(Canvas c, int pad, byte level, string label)
+    {
+        var (x, y) = PadPos(pad);
+        float t = level / (float)(Panel.Levels - 1);
+        c.FillRect(x, y, PadW, PadH, KeyEdge);
+        c.FillRect(x + 3, y + 3, PadW - 6, PadH - 6, label.Length == 0 ? Canvas.Rgb(20, 20, 22) : Canvas.Lerp(Canvas.Rgb(44, 44, 50), _dotOn, t * t));
+        // The computer key in the corner, as on the piano keys.
+        uint ink = t > 0.6f ? KeyEdge : Legend;
+        DrawText(c, x + 10, y + 10, pad < PadColumns ? $"{pad + 1}" : "QWERTYUI"[pad - PadColumns].ToString(), 1, ink);
+        DrawTextCentered(c, x + PadW / 2, y + PadH / 2 - 7, label, 2, ink);
     }
 
     private static void DrawButton(Canvas c, int index, string label, bool lit)

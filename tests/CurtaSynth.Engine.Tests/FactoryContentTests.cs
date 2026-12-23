@@ -14,7 +14,7 @@ public sealed class FactoryContentTests : IDisposable
     public void Dispose() => TempDirs.Delete(_root);
 
     /// <summary>The repo's content/Samples/Stock (found by walking up from the test binaries).</summary>
-    private static string Shipped()
+    internal static string Shipped()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
@@ -51,6 +51,18 @@ public sealed class FactoryContentTests : IDisposable
         Assert.Equal(0, FactoryContent.Install(user, shipped));      // same version: nothing comes back
         Assert.Equal("mine", File.ReadAllText(a));
         Assert.False(File.Exists(Path.Combine(user, "Samples", FactoryContent.Folder, "Hits", "B.wav")));
+    }
+
+    [Fact]
+    public void Install_KeepsAUsersOwnVersion_OfACorrectedFactoryFile()
+    {
+        // This file was corrected in version 6. A copy the user changed is not the old factory file.
+        string relative = Path.Combine("Instruments", "DAN TRANH", "DAN TRANH C#4.wav");
+        string installed = Path.Combine(_root, "Samples", FactoryContent.Folder, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(installed)!);
+        File.WriteAllText(installed, "mine");
+        FactoryContent.Install(_root, Shipped());
+        Assert.Equal("mine", File.ReadAllText(installed));
     }
 
     [Fact]
@@ -180,5 +192,25 @@ public class SampleSetAndBankTests
         Assert.Equal("INIT", lib.Banks[0].Patches[0].Name);
         Assert.Equal(FactoryPatches.All.Count + 1, lib.Entries.Count);
         Assert.All(lib.Banks, b => Assert.InRange(b.Patches.Count, 4, 16)); // no endless scrolling
+    }
+
+    [Fact]
+    public void FactoryPatches_HaveUniqueNames_AndSettingsWithinTheKnobsRange()
+    {
+        Assert.Equal(FactoryPatches.All.Count, FactoryPatches.All.Select(p => p.Name).Distinct().Count());
+        Assert.All(FactoryPatches.All, p => Assert.InRange(p.Name.Length, 1, PatchLibrary.MaxNameLength));
+
+        // A value outside its knob's range would be clamped silently, and the patch would not sound as written.
+        var ui = new UiRoot(new FakeEngine(), new FakePanel(), ContentLibrary.BuiltInOnly());
+        Dictionary<string, CurtaSynth.Ui.Params.ParamControl> controls = ui.Session.Registry.Controls.ToDictionary(c => c.Param!.Value.ToString());
+        foreach (PatchFile patch in FactoryPatches.All)
+            foreach (var (name, value) in patch.Params)
+            {
+                CurtaSynth.Ui.Params.ParamControl control = controls[name];
+                control.SetIndex(0);
+                float min = control.Value;
+                control.SetIndex(control.Steps);
+                Assert.True(value >= min - 1e-3f && value <= control.Value * 1.0001f + 1e-3f, $"{patch.Name}: {name} {value} is outside {min}..{control.Value}");
+            }
     }
 }

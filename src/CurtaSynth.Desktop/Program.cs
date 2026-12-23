@@ -4,6 +4,7 @@ using CurtaSynth.Content;
 using CurtaSynth.Desktop;
 using CurtaSynth.Engine;
 using CurtaSynth.Engine.Create;
+using CurtaSynth.Engine.Groove;
 using CurtaSynth.Midi;
 using CurtaSynth.Ui;
 
@@ -30,6 +31,7 @@ GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
 
 SynthEngine? engine = null;
 ProjectHost? project = null; // CREATE's player, mixed into the engine's output
+GrooveHost? groove = null;   // and GROOVE's
 MiniaudioOutput? audio = null;
 string? audioProblem = null; // shown on screen, so silence is never a mystery
 try
@@ -37,7 +39,8 @@ try
     audio = new MiniaudioOutput((buffer, channels) => engine!.Render(buffer, channels));
     engine = new SynthEngine(audio.SampleRate, content);
     project = new ProjectHost(audio.SampleRate, content);
-    engine.MixIn = project.MixIn; // before audio starts
+    groove = new GrooveHost(audio.SampleRate, content);
+    engine.MixIn = new MixInGroup(project.MixIn, groove.MixIn); // before audio starts
     audio.Start();
     Console.WriteLine($"Audio: {audio.SampleRate} Hz, {audio.Channels} ch, period {audio.PeriodFrames} frames");
 }
@@ -50,7 +53,8 @@ catch (Exception ex) when (ex is InvalidOperationException or DllNotFoundExcepti
     audio = null;
     engine = new SynthEngine(48000, content);
     project = new ProjectHost(48000, content);
-    engine.MixIn = project.MixIn;
+    groove = new GrooveHost(48000, content);
+    engine.MixIn = new MixInGroup(project.MixIn, groove.MixIn);
 }
 
 // MIDI: straight into the engine's real-time queue; the router also tells the UI what's happening.
@@ -73,7 +77,7 @@ using (audio)
 using (var host = new DesktopHost())
 {
     var panel = new DesktopPanel();
-    var ui = new UiRoot(engine, panel, content, new OfflineRenderer(content), midiInput is null ? null : midi, build, startInMenu: true, audioProblem: audioProblem, project: project);
+    var ui = new UiRoot(engine, panel, content, new OfflineRenderer(content), midiInput is null ? null : midi, build, startInMenu: true, audioProblem: audioProblem, project: project, groove: groove);
     host.Run(ui, panel, midiInput is null ? null : midi);
     audio?.Stop();
 }

@@ -321,19 +321,8 @@ public sealed class ProjectSession
     private EngineCommand[] CommandsFor(int layer, PatchFile? patch)
     {
         if (_commands[layer] is { } cached && ReferenceEquals(_patchOf[layer], patch)) return cached;
-        int[] live = _registry.Snapshot(); // borrow the registry to translate the file, then put the live synth back
-        try
-        {
-            if (patch is not null) _registry.Apply(patch);
-            else _registry.Apply(new PatchFile());
-            _commands[layer] = [.. _registry.Commands()];
-        }
-        finally
-        {
-            _registry.Restore(live);
-        }
         _patchOf[layer] = patch;
-        return _commands[layer]!;
+        return _commands[layer] = _registry.CommandsOf(patch);
     }
 
     // ---- files ---------------------------------------------------------------------------------

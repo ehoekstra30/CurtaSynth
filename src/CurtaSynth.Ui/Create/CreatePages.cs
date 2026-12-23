@@ -178,7 +178,7 @@ public sealed class LayerPage : ProjectPage
     public static LayerPage Create(IEngineLink engine, ProjectSession p)
     {
         LayerPage? page = null;
-        var picker = new SourcePicker(p);
+        var picker = new SourcePicker(p.Library, p.Patches);
         var type = ParamControl.Choice("TYPE", null, ["OFF", "SAMPLE", "SYNTH"], 0);
         var source = ParamControl.Choice("SOURCE", null, 1, 0, i => page?.SourceName(i) ?? ("--", ""));
         var mode = ParamControl.Choice("MODE", null, 2, 0, i => p.Layer.Type switch

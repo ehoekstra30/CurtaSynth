@@ -8,7 +8,7 @@ namespace CurtaSynth.Ui.Create;
 /// samples by library folder (instrument sets shown once, e.g. PIANO rather than PIANO C2…C6),
 /// patches by bank. ".." goes up a level.
 /// </summary>
-public sealed class SourcePicker(ProjectSession project)
+public sealed class SourcePicker(SampleLibrary? samples, PatchLibrary patches)
 {
     public enum Kind { Up, Folder, Item }
 
@@ -69,7 +69,7 @@ public sealed class SourcePicker(ProjectSession project)
 
     private void RefreshSamples()
     {
-        if (project.Library is not { } library) return;
+        if (samples is not { } library) return;
         if (Folder.Length > 0) _entries.Add(new Entry("..", Kind.Up, ""));
         AddSampleFolder(_entries, library, Folder);
     }
@@ -95,11 +95,11 @@ public sealed class SourcePicker(ProjectSession project)
 
     private void RefreshPatches()
     {
-        PatchBank? bank = project.Patches.Banks.FirstOrDefault(b => b.Name == Folder);
+        PatchBank? bank = patches.Banks.FirstOrDefault(b => b.Name == Folder);
         if (bank is null)
         {
             Folder = "";
-            foreach (PatchBank b in project.Patches.Banks) _entries.Add(new Entry(b.Name, Kind.Folder, b.Name));
+            foreach (PatchBank b in patches.Banks) _entries.Add(new Entry(b.Name, Kind.Folder, b.Name));
             return;
         }
         _entries.Add(new Entry("..", Kind.Up, ""));

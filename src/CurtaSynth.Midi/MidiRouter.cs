@@ -33,6 +33,31 @@ public sealed class MidiRouter(IEngineLink engine) : IMidiStatus
     public float ModWheel => Volatile.Read(ref _wheel);
     public bool Sustain => Volatile.Read(ref _sustain);
 
+    private readonly Func<EngineCommand, bool>?[] _takenBy = new Func<EngineCommand, bool>?[128];
+    private Func<EngineCommand, bool>? _noteRoute;
+    public Func<EngineCommand, bool>? NoteRoute { get => Volatile.Read(ref _noteRoute); set => Volatile.Write(ref _noteRoute, value); }
+
+    private void PlayNote(int note, float velocity)
+    {
+        EngineCommand on = EngineCommand.NoteOn(note, velocity);
+        Func<EngineCommand, bool>? route = NoteRoute;
+        if (route is null || !route(on))
+        {
+            route = null;
+            engine.SendRealtime(on);
+        }
+        _takenBy[note] = route;
+    }
+
+    /// <summary>The note ends where it started, wherever notes go by now.</summary>
+    private void EndNote(int note)
+    {
+        EngineCommand off = EngineCommand.NoteOff(note);
+        if (_takenBy[note] is { } route) route(off);
+        else engine.SendRealtime(off);
+        _takenBy[note] = null;
+    }
+
     public void Handle(MidiMessage m)
     {
         int channel = Channel;
@@ -46,12 +71,12 @@ public sealed class MidiRouter(IEngineLink engine) : IMidiStatus
                 case MidiMessage.NoteOn when m.Data2 > 0:
                     Volatile.Write(ref _held[m.Data1], true);
                     Volatile.Write(ref _lastNote, m.Data1);
-                    engine.SendRealtime(EngineCommand.NoteOn(m.Data1, m.Data2 / 127f));
+                    PlayNote(m.Data1, m.Data2 / 127f);
                     break;
                 case MidiMessage.NoteOn:                       // velocity 0 = note off
                 case MidiMessage.NoteOff:
                     Volatile.Write(ref _held[m.Data1], false);
-                    engine.SendRealtime(EngineCommand.NoteOff(m.Data1));
+                    EndNote(m.Data1);
                     break;
                 case MidiMessage.PitchBend:
                     Volatile.Write(ref _bend, m.BendValue);
@@ -81,6 +106,7 @@ public sealed class MidiRouter(IEngineLink engine) : IMidiStatus
                 break;
             case 120 or 123: // all sound off / all notes off
                 Array.Clear(_held);
+                for (int n = 0; n < _takenBy.Length; n++) if (_takenBy[n] is not null) EndNote(n);
                 engine.SendRealtime(EngineCommand.AllNotesOff());
                 break;
         }

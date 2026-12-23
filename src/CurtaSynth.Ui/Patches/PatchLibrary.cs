@@ -11,7 +11,7 @@ public sealed record PatchBank(string Name, bool ReadOnly, string? Directory, IR
 /// <summary>
 /// Patches organised in banks (one level of folders, which suits encoders and a small screen):
 ///   FACTORY   INIT + built-in synth presets (read-only), then the other read-only factory
-///             banks (KEYS+WINDS, STRINGS, TUNED PERC, PADS, GRAINS, NATURE: see FactoryPatches.Banks)
+///             banks (SYNTH BASS, KEYS+WINDS, PADS, NATURE...: see FactoryPatches.Banks)
 ///   USER      loose files in &lt;content root&gt;/Patches/
 ///   &lt;NAME&gt;    each subfolder &lt;content root&gt;/Patches/&lt;NAME&gt;/
 /// </summary>
