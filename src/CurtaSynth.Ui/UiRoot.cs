@@ -174,6 +174,7 @@ public sealed class UiRoot : INavigator
             new ArpPage(engine, clock),
             FxPage.Create(engine, output),
             .. Enumerable.Range(0, FxChain.Count).Select(fx => new FxEffectPage(engine, output, clock, fx)),
+            .. new[] { FxChain.Delay, FxChain.Reverb }.Select(fx => new FxEffectPage(engine, output, clock, fx, more: true)),
         ]);
         foreach (Page p in _pages)
         {

@@ -14,7 +14,8 @@ It looks and plays like a piece of hardware, with two dot-matrix screens, encode
 - **Sequencer.** Build patterns over several bars and play them back.
 - **Groovebox.** Eight tracks of drum machines, samples and synth patches on 16 trig pads, with a
   different value for any knob on any step, conditional trigs, retrigs, fills and pattern chains.
-- **Effects.** Run the sound through the effects chain, including reverb.
+- **Effects.** Nine effects in any order, from reverb and delay to drive and EQ, each with its own page
+  of fine tuning. The reverb can shimmer, duck under your playing, or freeze its tail.
 
 ## Two versions
 

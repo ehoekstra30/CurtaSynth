@@ -159,10 +159,55 @@ public enum ParamId
     CrushRate,       // Hz, sample-and-hold rate
     CrushNoise,      // 0..1 hiss
     EqMix,           // 0..1 amount (scales the gains)
-    EqLow,           // dB ±15, shelf at 150 Hz
+    EqLow,           // dB ±15, shelf at EqLowFreq
     EqMid,           // dB ±15, peak at EqMidFreq
     EqMidFreq,       // Hz
-    EqHigh,          // dB ±15, shelf at 5 kHz
+    EqHigh,          // dB ±15, shelf at EqHighFreq
+
+    // Fine tuning for the effects. Every default is neutral: patches from before these sound the same.
+    ReverbDiffusion, // 0..1 input smearing
+    ReverbWidth,     // 0..1.5, 1 = natural
+    ReverbLowCut,    // Hz into the reverb, 0 = off
+    ReverbHighCut,   // Hz into the reverb, 20000 = off
+    ReverbBass,      // 0.25..2 x the decay time, below 250 Hz
+    ReverbEarly,     // 0..1 early reflections
+    ReverbMod,       // 0..1 movement in the tail
+    ReverbModRate,   // Hz
+    ReverbShimmer,   // 0..1 octave-up tail
+    ReverbDuck,      // 0..1
+    ReverbFreeze,    // 0/1: hold the tail, ignore new input
+    DelayLowCut,     // Hz, high-pass in the feedback path, 0 = off
+    DelayWidth,      // 0..1
+    DelayOffset,     // -0.5..+0.5: right side's time relative to the left
+    DelayDiffusion,  // 0..1
+    DelayDrive,      // 0..1 saturation in the feedback path
+    DelayDuck,       // 0..1
+    DelayMod,        // 0..1 tape wobble
+    DelayModRate,    // Hz
+    ChorusDelay,     // ms, 2..30
+    ChorusVoices,    // 1..3 per side
+    ChorusFeedback,  // 0..0.9
+    ChorusWidth,     // 0..1: right LFO offset, 1 = half a cycle
+    ChorusLowCut,    // Hz, 0 = off
+    TremoloSkew,     // 0.05..0.95: share of the cycle that is loud
+    TremoloSmooth,   // seconds
+    DriveLowCut,     // Hz before the shaper, 0 = off
+    DriveBias,       // 0..1
+    DriveOutput,     // dB on the driven signal
+    PhaserFreq,      // Hz, bottom of the sweep
+    PhaserWidth,     // 0..1
+    PhaserSync,      // 0/1
+    PhaserDivision,  // index into NoteDivisions (one cycle)
+    FlangerWidth,    // 0..1
+    FlangerTone,     // Hz, low-pass in the feedback path, 20000 = off
+    FlangerLowCut,   // Hz, 0 = off
+    FlangerSync,     // 0/1
+    FlangerDivision, // index into NoteDivisions (one cycle)
+    CrushJitter,     // 0..1 uneven hold times
+    CrushTone,       // Hz, low-pass, 20000 = off
+    EqLowFreq,       // Hz, low shelf
+    EqMidQ,          // 0.3..6
+    EqHighFreq,      // Hz, high shelf
 }
 
 public enum TremoloShape
@@ -364,6 +409,18 @@ public static class EngineDefaults
     public const float FlangerRate = 0.2f, FlangerDepth = 0.7f, FlangerFeedback = 0.5f, FlangerDelay = 4f;
     public const float CrushBits = 8f, CrushRate = 12000f, CrushNoise = 0f;
     public const float EqMidFreq = 1000f;
+
+    // Neutral: the effects as they were before these settings existed.
+    public const float ReverbDiffusion = 0.8f, ReverbWidth = 1f, ReverbHighCut = 20000f, ReverbBass = 1f;
+    public const float ReverbMod = 0.25f, ReverbModRate = 0.37f;
+    public const float DelayWidth = 1f, DelayModRate = 0.5f;
+    public const float ChorusDelay = 12f, ChorusWidth = 0.5f;
+    public const int ChorusVoices = 1;
+    public const float TremoloSkew = 0.5f, TremoloSmooth = 0.002f;
+    public const float PhaserFreq = 200f, PhaserWidth = 0.5f, FlangerWidth = 0.5f, FlangerTone = 20000f;
+    public const int SweepDivision = 3; // 1 bar: PHASER and FLANGER when synced
+    public const float CrushTone = 20000f;
+    public const float EqLowFreq = 150f, EqMidQ = 0.9f, EqHighFreq = 5000f;
 }
 
 public static class Tuning

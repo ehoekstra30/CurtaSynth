@@ -40,6 +40,8 @@ public static class PageKeys
     public const string AmpEnv = "AMP / MACRO", AmpShape = "AMP SHAPE"; // the amp envelope and the macros share a page
     public const string Matrix = "MOD", Voice = "VOICE"; // the LFOs and the mod matrix share one page
     public const string Fx = "FX", Chorus = "CHORUS", Delay = "DELAY", Reverb = "REVERB"; // each effect's page is titled FxChain.Names[fx]
+    /// <summary>The second page of an effect with more settings than one page holds.</summary>
+    public static string FxMore(int effect) => $"{CurtaSynth.Core.FxChain.Names[effect]} MORE";
     public const string Lfos = Matrix, Mixer = "MIXER", Osc23 = "OSC 2 + 3";
     public const string Patch = "PATCH", Name = "NAME";
     public const string System = "SYSTEM";

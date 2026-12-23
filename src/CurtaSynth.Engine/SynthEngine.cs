@@ -150,6 +150,9 @@ public sealed class SynthEngine : IEngineLink
     private bool _tremoloSync;
     private int _tremoloDivision = EngineDefaults.TremoloDivision;
     private float _tremoloFreeRate = EngineDefaults.TremoloRate;
+    private bool _phaserSync, _flangerSync;
+    private int _phaserDivision = EngineDefaults.SweepDivision, _flangerDivision = EngineDefaults.SweepDivision;
+    private float _phaserFreeRate = EngineDefaults.PhaserRate, _flangerFreeRate = EngineDefaults.FlangerRate;
 
     public SynthEngine(int sampleRate, ContentLibrary? content = null)
     {
@@ -339,6 +342,8 @@ public sealed class SynthEngine : IEngineLink
 
         if (_delaySync) _delay.Time = NoteDivisions.Seconds(_delayDivision, _tempo);
         if (_tremoloSync) _tremolo.Rate = 1f / NoteDivisions.Seconds(_tremoloDivision, _tempo);
+        if (_phaserSync) _phaser.Rate = 1f / NoteDivisions.Seconds(_phaserDivision, _tempo);
+        if (_flangerSync) _flanger.Rate = 1f / NoteDivisions.Seconds(_flangerDivision, _tempo);
 
         for (int start = 0; start < frames; start += ControlBlock)
         {
@@ -1041,12 +1046,18 @@ public sealed class SynthEngine : IEngineLink
             case ParamId.DriveTone: _driveFx.Tone = Math.Clamp(value, 200f, 20000f); break;
             case ParamId.DriveShape: _driveFx.Shape = (DriveShape)Math.Clamp((int)value, 0, (int)DriveShape.Fold); break;
             case ParamId.PhaserMix: _phaser.Mix = Math.Clamp(value, 0f, 1f); break;
-            case ParamId.PhaserRate: _phaser.Rate = Math.Clamp(value, 0.01f, 20f); break;
+            case ParamId.PhaserRate:
+                _phaserFreeRate = Math.Clamp(value, 0.01f, 20f);
+                if (!_phaserSync) _phaser.Rate = _phaserFreeRate;
+                break;
             case ParamId.PhaserDepth: _phaser.Depth = Math.Clamp(value, 0f, 1f); break;
             case ParamId.PhaserFeedback: _phaser.Feedback = Math.Clamp(value, 0f, 0.9f); break;
             case ParamId.PhaserStages: _phaser.Stages = Math.Clamp((int)value, 2, Phaser.MaxStages); break;
             case ParamId.FlangerMix: _flanger.Mix = Math.Clamp(value, 0f, 1f); break;
-            case ParamId.FlangerRate: _flanger.Rate = Math.Clamp(value, 0.01f, 20f); break;
+            case ParamId.FlangerRate:
+                _flangerFreeRate = Math.Clamp(value, 0.01f, 20f);
+                if (!_flangerSync) _flanger.Rate = _flangerFreeRate;
+                break;
             case ParamId.FlangerDepth: _flanger.Depth = Math.Clamp(value, 0f, 1f); break;
             case ParamId.FlangerFeedback: _flanger.Feedback = Math.Clamp(value, -0.95f, 0.95f); break;
             case ParamId.FlangerDelay: _flanger.Delay = Math.Clamp(value, 0.3f, Flanger.MaxDelayMs); break;
@@ -1059,6 +1070,56 @@ public sealed class SynthEngine : IEngineLink
             case ParamId.EqMid: _eq.Mid = Math.Clamp(value, -15f, 15f); break;
             case ParamId.EqMidFreq: _eq.MidFreq = Math.Clamp(value, 40f, 16000f); break;
             case ParamId.EqHigh: _eq.High = Math.Clamp(value, -15f, 15f); break;
+
+            case ParamId.ReverbDiffusion: _reverb.Diffusion = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.ReverbWidth: _reverb.Width = Math.Clamp(value, 0f, 1.5f); break;
+            case ParamId.ReverbLowCut: _reverb.LowCut = Math.Clamp(value, 0f, 5000f); break;
+            case ParamId.ReverbHighCut: _reverb.HighCut = Math.Clamp(value, 200f, 20000f); break;
+            case ParamId.ReverbBass: _reverb.Bass = Math.Clamp(value, 0.1f, 4f); break;
+            case ParamId.ReverbEarly: _reverb.Early = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.ReverbMod: _reverb.Mod = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.ReverbModRate: _reverb.ModRate = Math.Clamp(value, 0.01f, 10f); break;
+            case ParamId.ReverbShimmer: _reverb.Shimmer = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.ReverbDuck: _reverb.Duck = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.ReverbFreeze: _reverb.Freeze = value >= 0.5f; break;
+            case ParamId.DelayLowCut: _delay.LowCut = Math.Clamp(value, 0f, 5000f); break;
+            case ParamId.DelayWidth: _delay.Width = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.DelayOffset: _delay.Offset = Math.Clamp(value, -0.5f, 0.5f); break;
+            case ParamId.DelayDiffusion: _delay.Diffusion = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.DelayDrive: _delay.Drive = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.DelayDuck: _delay.Duck = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.DelayMod: _delay.Mod = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.DelayModRate: _delay.ModRate = Math.Clamp(value, 0.01f, 20f); break;
+            case ParamId.ChorusDelay: _chorus.Delay = Math.Clamp(value, 1f, 30f); break;
+            case ParamId.ChorusVoices: _chorus.Voices = Math.Clamp((int)value, 1, Chorus.MaxVoices); break;
+            case ParamId.ChorusFeedback: _chorus.Feedback = Math.Clamp(value, 0f, 0.9f); break;
+            case ParamId.ChorusWidth: _chorus.Width = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.ChorusLowCut: _chorus.LowCut = Math.Clamp(value, 0f, 5000f); break;
+            case ParamId.TremoloSkew: _tremolo.Skew = Math.Clamp(value, 0.05f, 0.95f); break;
+            case ParamId.TremoloSmooth: _tremolo.Smooth = Math.Clamp(value, 0.0005f, 0.2f); break;
+            case ParamId.DriveLowCut: _driveFx.LowCut = Math.Clamp(value, 0f, 5000f); break;
+            case ParamId.DriveBias: _driveFx.Bias = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.DriveOutput: _driveFx.Output = Math.Clamp(value, -24f, 24f); break;
+            case ParamId.PhaserFreq: _phaser.Freq = Math.Clamp(value, 20f, 5000f); break;
+            case ParamId.PhaserWidth: _phaser.Width = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.PhaserSync:
+                _phaserSync = value >= 0.5f;
+                if (!_phaserSync) _phaser.Rate = _phaserFreeRate;
+                break;
+            case ParamId.PhaserDivision: _phaserDivision = Math.Clamp((int)value, 0, NoteDivisions.Beats.Length - 1); break;
+            case ParamId.FlangerWidth: _flanger.Width = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.FlangerTone: _flanger.Tone = Math.Clamp(value, 200f, 20000f); break;
+            case ParamId.FlangerLowCut: _flanger.LowCut = Math.Clamp(value, 0f, 5000f); break;
+            case ParamId.FlangerSync:
+                _flangerSync = value >= 0.5f;
+                if (!_flangerSync) _flanger.Rate = _flangerFreeRate;
+                break;
+            case ParamId.FlangerDivision: _flangerDivision = Math.Clamp((int)value, 0, NoteDivisions.Beats.Length - 1); break;
+            case ParamId.CrushJitter: _crush.Jitter = Math.Clamp(value, 0f, 1f); break;
+            case ParamId.CrushTone: _crush.Tone = Math.Clamp(value, 200f, 20000f); break;
+            case ParamId.EqLowFreq: _eq.LowFreq = Math.Clamp(value, 20f, 2000f); break;
+            case ParamId.EqMidQ: _eq.MidQ = Math.Clamp(value, 0.2f, 10f); break;
+            case ParamId.EqHighFreq: _eq.HighFreq = Math.Clamp(value, 500f, 18000f); break;
         }
     }
 

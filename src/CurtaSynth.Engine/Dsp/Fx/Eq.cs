@@ -1,30 +1,34 @@
+using CurtaSynth.Core;
+
 namespace CurtaSynth.Engine.Dsp.Fx;
 
 /// <summary>
-/// Three-band EQ: low shelf at 150 Hz, a peak at MID FREQ, high shelf at 5 kHz, each ±15 dB
-/// (RBJ biquads). MIX is AMOUNT: it scales all three gains, so 0 is flat. Coefficients are
+/// Three-band EQ: low shelf at LOW HZ, a peak at MID FREQ with width MID Q, high shelf at HIGH HZ,
+/// each ±15 dB (RBJ biquads). MIX is AMOUNT: it scales all three gains, so 0 is flat. Coefficients are
 /// recomputed only when a setting changes.
 /// </summary>
 internal sealed class Eq(int sampleRate)
 {
-    private const float LowHz = 150f, HighHz = 5000f, MidQ = 0.9f;
-
     private Biquad _low, _mid, _high;
-    private float _setLow = float.NaN, _setMid, _setFreq, _setHigh;
+    private float _setLow = float.NaN, _setMid, _setFreq, _setHigh, _setLowFreq, _setHighFreq, _setQ;
 
     /// <summary>Gains in dB.</summary>
     public float Low, Mid, MidFreq = 1000f, High, Mix;
+    public float LowFreq = EngineDefaults.EqLowFreq, HighFreq = EngineDefaults.EqHighFreq, MidQ = EngineDefaults.EqMidQ;
 
     public void Process(Span<float> left, Span<float> right)
     {
         float amount = Math.Clamp(Mix, 0f, 1f);
         float low = amount * Low, mid = amount * Mid, high = amount * High, freq = Math.Clamp(MidFreq, 40f, 16000f);
-        if (low != _setLow || mid != _setMid || freq != _setFreq || high != _setHigh)
+        float lowHz = Math.Clamp(LowFreq, 20f, 2000f), highHz = Math.Clamp(HighFreq, 500f, 18000f), q = Math.Clamp(MidQ, 0.2f, 10f);
+        if (low != _setLow || mid != _setMid || freq != _setFreq || high != _setHigh ||
+            lowHz != _setLowFreq || highHz != _setHighFreq || q != _setQ)
         {
             (_setLow, _setMid, _setFreq, _setHigh) = (low, mid, freq, high);
-            _low.SetShelf(sampleRate, LowHz, low, high: false);
-            _mid.SetPeak(sampleRate, freq, mid, MidQ);
-            _high.SetShelf(sampleRate, HighHz, high, high: true);
+            (_setLowFreq, _setHighFreq, _setQ) = (lowHz, highHz, q);
+            _low.SetShelf(sampleRate, lowHz, low, high: false);
+            _mid.SetPeak(sampleRate, freq, mid, q);
+            _high.SetShelf(sampleRate, highHz, high, high: true);
         }
         for (int i = 0; i < left.Length; i++)
         {

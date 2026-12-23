@@ -81,12 +81,14 @@ foreach (OscModel model in Enum.GetValues<OscModel>())
         (ParamId.DriveMix, "DRIVE"), (ParamId.PhaserMix, "PHASER"), (ParamId.FlangerMix, "FLANGER"), (ParamId.CrushMix, "CRUSH"),
         (ParamId.EqMix, "EQ"),
     ];
+    (ParamId, float)[] extras = []; // more settings for the next Measure
     double Measure(params ParamId[] on)
     {
         var engine = new SynthEngine(Rate, content);
         engine.Send(EngineCommand.Set(ParamId.PhaserStages, 12));
         engine.Send(EngineCommand.Set(ParamId.EqLow, 3f));
         foreach (ParamId mix in on) engine.Send(EngineCommand.Set(mix, 0.5f));
+        foreach (var (id, v) in extras) engine.Send(EngineCommand.Set(id, v));
         engine.Send(EngineCommand.NoteOn(60));
         var buffer = new float[Block * 2];
         int blocks = (int)(Seconds * Rate / Block);
@@ -99,6 +101,16 @@ foreach (OscModel model in Enum.GetValues<OscModel>())
     Console.WriteLine($"All nine effects, 1 voice: {Measure([.. effects.Select(e => e.Mix)]) * 100:0.00}% of one core (dry voice {dry * 100:0.00}%)");
     Console.WriteLine("  each effect alone, over dry: " +
         string.Join("  ", effects.Select(e => $"{e.Name} {(Measure(e.Mix) - dry) * 100:+0.00;-0.00}%")));
+
+    // REVERB and DELAY with every optional stage running (shimmer, early reflections, all lines moving, ...).
+    extras =
+    [
+        (ParamId.ReverbShimmer, 0.5f), (ParamId.ReverbEarly, 0.5f), (ParamId.ReverbMod, 1f), (ParamId.ReverbBass, 1.5f), (ParamId.ReverbDuck, 0.5f),
+        (ParamId.ReverbLowCut, 200f), (ParamId.ReverbHighCut, 5000f), (ParamId.ReverbWidth, 1.3f),
+        (ParamId.DelayDiffusion, 0.5f), (ParamId.DelayDrive, 0.5f), (ParamId.DelayMod, 0.5f), (ParamId.DelayDuck, 0.5f), (ParamId.DelayLowCut, 200f),
+        (ParamId.DelayWidth, 0.5f),
+    ];
+    Console.WriteLine($"  with every option on: DELAY {(Measure(ParamId.DelayMix) - dry) * 100:+0.00;-0.00}%  REVERB {(Measure(ParamId.ReverbMix) - dry) * 100:+0.00;-0.00}%");
 }
 
 // CREATE scene: 4 sample layers (beds with movers, scatter) and 4 synth layers (sequenced chords, drones),

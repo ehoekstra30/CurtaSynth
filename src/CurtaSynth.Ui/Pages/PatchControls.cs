@@ -243,6 +243,79 @@ public sealed class OutputControls
     public ParamControl EqMidFreq { get; } = ParamControl.Exponential("FREQ", ParamId.EqMidFreq, 100f, 10000f, 120, 2, EngineDefaults.EqMidFreq, Formats.Hertz);
     public ParamControl EqHigh { get; } = ParamControl.Linear("HIGH", ParamId.EqHigh, -15, 15, 60, 2, 0, Formats.Decibels);
 
+    // Fine tuning. The ranges are chosen so each default (the neutral setting) falls exactly on a step.
+    private static ParamControl LowCut(ParamId id) =>
+        ParamControl.Exponential("LOW CUT", id, 20f, 1000f, 80, 2, 0f, hz => hz <= 0 ? ("OFF", "") : Formats.Hertz(hz), zeroAtStart: true);
+
+    public ParamControl ReverbDiffusion { get; } = ParamControl.Linear("DIFFUSE", ParamId.ReverbDiffusion, 0, 1, 100, 2, EngineDefaults.ReverbDiffusion, Formats.Percent);
+    public ParamControl ReverbWidth { get; } = ParamControl.Linear("WIDTH", ParamId.ReverbWidth, 0, 1.5f, 75, 1, EngineDefaults.ReverbWidth, Formats.Percent);
+    public ParamControl ReverbLowCut { get; } = LowCut(ParamId.ReverbLowCut);
+    public ParamControl ReverbHighCut { get; } = ParamControl.Exponential("HIGH CUT", ParamId.ReverbHighCut, 1000f, 20000f, 90, 2, EngineDefaults.ReverbHighCut, Formats.HighCut);
+    public ParamControl ReverbBass { get; } = ParamControl.Linear("BASS", ParamId.ReverbBass, 0.25f, 2f, 35, 1, EngineDefaults.ReverbBass, v => ($"{v:0.00}", "X DECAY"));
+    public ParamControl ReverbEarly { get; } = ParamControl.Linear("EARLY", ParamId.ReverbEarly, 0, 1, 100, 2, 0, Formats.Percent);
+    public ParamControl ReverbMod { get; } = ParamControl.Linear("MOD", ParamId.ReverbMod, 0, 1, 100, 2, EngineDefaults.ReverbMod, Formats.Percent);
+    public ParamControl ReverbModRate { get; } = ParamControl.Exponential("MOD RATE", ParamId.ReverbModRate, 0.037f, 3.7f, 100, 2, EngineDefaults.ReverbModRate, Formats.LfoRate);
+    public ParamControl ReverbShimmer { get; } = ParamControl.Linear("SHIMMER", ParamId.ReverbShimmer, 0, 1, 100, 2, 0, Formats.Percent);
+    public ParamControl ReverbDuck { get; } = ParamControl.Linear("DUCK", ParamId.ReverbDuck, 0, 1, 100, 2, 0, Formats.Percent);
+    public ParamControl ReverbFreeze { get; } = ParamControl.Choice("FREEZE", ParamId.ReverbFreeze, 2, 0, i => (i == 0 ? "OFF" : "ON", "HOLD TAIL"));
+
+    public ParamControl DelayLowCut { get; } = LowCut(ParamId.DelayLowCut);
+    public ParamControl DelayWidth { get; } = ParamControl.Linear("WIDTH", ParamId.DelayWidth, 0, 1, 100, 2, EngineDefaults.DelayWidth, Formats.Percent);
+    public ParamControl DelayOffset { get; } = ParamControl.Linear("OFFSET", ParamId.DelayOffset, -0.5f, 0.5f, 100, 1, 0, Formats.SignedPercent);
+    public ParamControl DelayDiffusion { get; } = ParamControl.Linear("DIFFUSE", ParamId.DelayDiffusion, 0, 1, 100, 2, 0, Formats.Percent);
+    public ParamControl DelayDrive { get; } = ParamControl.Linear("DRIVE", ParamId.DelayDrive, 0, 1, 100, 2, 0, Formats.Percent);
+    public ParamControl DelayDuck { get; } = ParamControl.Linear("DUCK", ParamId.DelayDuck, 0, 1, 100, 2, 0, Formats.Percent);
+    public ParamControl DelayMod { get; } = ParamControl.Linear("MOD", ParamId.DelayMod, 0, 1, 100, 2, 0, Formats.Percent);
+    public ParamControl DelayModRate { get; } = ParamControl.Exponential("MOD RATE", ParamId.DelayModRate, 0.05f, 5f, 100, 2, EngineDefaults.DelayModRate, Formats.LfoRate);
+
+    public ParamControl ChorusDelay { get; } = ParamControl.Linear("DELAY", ParamId.ChorusDelay, 2, 30, 56, 1, EngineDefaults.ChorusDelay, Formats.Milliseconds);
+    public ParamControl ChorusVoices { get; } = ParamControl.Linear("VOICES", ParamId.ChorusVoices, 1, 3, 2, 1, EngineDefaults.ChorusVoices, v => ($"{v:0}", "PER SIDE"));
+    public ParamControl ChorusFeedback { get; } = ParamControl.Linear("FEEDBACK", ParamId.ChorusFeedback, 0, 0.9f, 90, 2, 0, Formats.Percent);
+    public ParamControl ChorusWidth { get; } = ParamControl.Linear("WIDTH", ParamId.ChorusWidth, 0, 1, 100, 2, EngineDefaults.ChorusWidth, Formats.Percent);
+    public ParamControl ChorusLowCut { get; } = LowCut(ParamId.ChorusLowCut);
+
+    public ParamControl TremoloSkew { get; } = ParamControl.Linear("SKEW", ParamId.TremoloSkew, 0.05f, 0.95f, 90, 2, EngineDefaults.TremoloSkew, Formats.Percent);
+    public ParamControl TremoloSmooth { get; } = ParamControl.Exponential("SMOOTH", ParamId.TremoloSmooth, 0.0005f, 0.128f, 80, 2, EngineDefaults.TremoloSmooth, Formats.Time);
+
+    public ParamControl DriveLowCut { get; } = LowCut(ParamId.DriveLowCut);
+    public ParamControl DriveBias { get; } = ParamControl.Linear("BIAS", ParamId.DriveBias, 0, 1, 100, 2, 0, Formats.Percent);
+    public ParamControl DriveOutput { get; } = ParamControl.Linear("OUTPUT", ParamId.DriveOutput, -24, 24, 96, 2, 0, Formats.Decibels);
+
+    public ParamControl PhaserFreq { get; } = ParamControl.Exponential("FREQ", ParamId.PhaserFreq, 50f, 3200f, 120, 2, EngineDefaults.PhaserFreq, Formats.Hertz);
+    public ParamControl PhaserWidth { get; } = ParamControl.Linear("WIDTH", ParamId.PhaserWidth, 0, 1, 100, 2, EngineDefaults.PhaserWidth, Formats.Percent);
+    public ParamControl PhaserSync { get; } = ParamControl.Choice("SYNC", ParamId.PhaserSync, 2, 0, i => (i == 0 ? "OFF" : "ON", "TEMPO SYNC"));
+    public ParamControl PhaserDivision { get; } = ParamControl.Choice("RATE", ParamId.PhaserDivision, NoteDivisions.Names.Length,
+        EngineDefaults.SweepDivision, i => Formats.Division(i));
+    /// <summary>What the phaser RATE knob edits: Hz, or a note length when synced (clicking RATE toggles).</summary>
+    public ParamControl PhaserRateControl => PhaserSync.Value >= 0.5f ? PhaserDivision : PhaserRate;
+
+    public ParamControl FlangerWidth { get; } = ParamControl.Linear("WIDTH", ParamId.FlangerWidth, 0, 1, 100, 2, EngineDefaults.FlangerWidth, Formats.Percent);
+    public ParamControl FlangerTone { get; } = ParamControl.Exponential("TONE", ParamId.FlangerTone, 500f, 20000f, 90, 2, EngineDefaults.FlangerTone, Formats.HighCut);
+    public ParamControl FlangerLowCut { get; } = LowCut(ParamId.FlangerLowCut);
+    public ParamControl FlangerSync { get; } = ParamControl.Choice("SYNC", ParamId.FlangerSync, 2, 0, i => (i == 0 ? "OFF" : "ON", "TEMPO SYNC"));
+    public ParamControl FlangerDivision { get; } = ParamControl.Choice("RATE", ParamId.FlangerDivision, NoteDivisions.Names.Length,
+        EngineDefaults.SweepDivision, i => Formats.Division(i));
+    /// <summary>What the flanger RATE knob edits: Hz, or a note length when synced (clicking RATE toggles).</summary>
+    public ParamControl FlangerRateControl => FlangerSync.Value >= 0.5f ? FlangerDivision : FlangerRate;
+
+    public ParamControl CrushJitter { get; } = ParamControl.Linear("JITTER", ParamId.CrushJitter, 0, 1, 100, 2, 0, Formats.Percent);
+    public ParamControl CrushTone { get; } = ParamControl.Exponential("TONE", ParamId.CrushTone, 500f, 20000f, 90, 2, EngineDefaults.CrushTone, Formats.HighCut);
+
+    public ParamControl EqLowFreq { get; } = ParamControl.Exponential("LOW HZ", ParamId.EqLowFreq, 50f, 450f, 80, 2, EngineDefaults.EqLowFreq, Formats.Hertz);
+    public ParamControl EqMidQ { get; } = ParamControl.Exponential("MID Q", ParamId.EqMidQ, 0.3f, 8.1f, 90, 2, EngineDefaults.EqMidQ, q => ($"{q:0.0#}", q < 0.7f ? "WIDE" : q > 2.5f ? "NARROW" : "Q"));
+    public ParamControl EqHighFreq { get; } = ParamControl.Exponential("HIGH HZ", ParamId.EqHighFreq, 1600f, 15625f, 100, 2, EngineDefaults.EqHighFreq, Formats.Hertz);
+
+    /// <summary>Opens the second page of REVERB and DELAY.</summary>
+    public ParamControl ReverbMore { get; } = MoreButton(FxChain.Reverb);
+    public ParamControl DelayMore { get; } = MoreButton(FxChain.Delay);
+
+    private static ParamControl MoreButton(int effect)
+    {
+        ParamControl more = ParamControl.Button("MORE", () => ("MORE", "PAGE 2"));
+        more.ClickTarget = () => PageKeys.FxMore(effect);
+        return more;
+    }
+
     public OutputControls()
     {
         for (int fx = 0; fx < FxChain.Count; fx++)
@@ -263,6 +336,12 @@ public sealed class OutputControls
         FlangerMix, FlangerRate, FlangerDepth, FlangerFeedback, FlangerDelay,
         CrushMix, CrushBits, CrushRate, CrushNoise,
         EqMix, EqLow, EqMid, EqMidFreq, EqHigh,
+        ReverbDiffusion, ReverbWidth, ReverbLowCut, ReverbHighCut, ReverbBass, ReverbEarly, ReverbMod, ReverbModRate, ReverbShimmer, ReverbDuck, ReverbFreeze,
+        DelayLowCut, DelayWidth, DelayOffset, DelayDiffusion, DelayDrive, DelayDuck, DelayMod, DelayModRate,
+        ChorusDelay, ChorusVoices, ChorusFeedback, ChorusWidth, ChorusLowCut,
+        TremoloSkew, TremoloSmooth, DriveLowCut, DriveBias, DriveOutput,
+        PhaserFreq, PhaserWidth, PhaserSync, PhaserDivision, FlangerWidth, FlangerTone, FlangerLowCut, FlangerSync, FlangerDivision,
+        CrushJitter, CrushTone, EqLowFreq, EqMidQ, EqHighFreq,
     ];
 
     /// <summary>The setting shown next to an effect's mix on the FX page.</summary>
@@ -272,8 +351,8 @@ public sealed class OutputControls
         FxChain.Delay => DelayTimeControl,
         FxChain.Tremolo => TremoloRateControl,
         FxChain.Drive => DriveGain,
-        FxChain.Phaser => PhaserRate,
-        FxChain.Flanger => FlangerRate,
+        FxChain.Phaser => PhaserRateControl,
+        FxChain.Flanger => FlangerRateControl,
         FxChain.Crush => CrushBits,
         FxChain.Eq => EqMidFreq,
         _ => ReverbDecay,
@@ -304,28 +383,56 @@ public sealed class OutputControls
     /// <summary>Everything a preset of this effect sets (all its controls except the mix).</summary>
     public ParamControl[] SettingsOf(int effect) => effect switch
     {
-        FxChain.Chorus => [ChorusRate, ChorusDepth],
-        FxChain.Delay => [DelaySync, DelayTime, DelayDivision, DelayFeedback, DelayTone, DelayMode],
-        FxChain.Tremolo => [TremoloSync, TremoloRate, TremoloDivision, TremoloShape, TremoloWidth],
-        FxChain.Drive => [DriveGain, DriveTone, DriveShape],
-        FxChain.Phaser => [PhaserRate, PhaserDepth, PhaserFeedback, PhaserStages],
-        FxChain.Flanger => [FlangerRate, FlangerDepth, FlangerFeedback, FlangerDelay],
-        FxChain.Crush => [CrushBits, CrushRate, CrushNoise],
-        FxChain.Eq => [EqLow, EqMid, EqMidFreq, EqHigh],
-        _ => [ReverbDecay, ReverbSize, ReverbDamp, ReverbPredelay],
+        FxChain.Chorus => [ChorusRate, ChorusDepth, ChorusDelay, ChorusVoices, ChorusFeedback, ChorusWidth, ChorusLowCut],
+        FxChain.Delay => [DelaySync, DelayTime, DelayDivision, DelayFeedback, DelayTone, DelayMode,
+            DelayLowCut, DelayWidth, DelayOffset, DelayDiffusion, DelayDrive, DelayDuck, DelayMod, DelayModRate],
+        FxChain.Tremolo => [TremoloSync, TremoloRate, TremoloDivision, TremoloShape, TremoloWidth, TremoloSkew, TremoloSmooth],
+        FxChain.Drive => [DriveGain, DriveTone, DriveShape, DriveLowCut, DriveBias, DriveOutput],
+        FxChain.Phaser => [PhaserSync, PhaserRate, PhaserDivision, PhaserDepth, PhaserFeedback, PhaserStages, PhaserFreq, PhaserWidth],
+        FxChain.Flanger => [FlangerSync, FlangerRate, FlangerDivision, FlangerDepth, FlangerFeedback, FlangerDelay, FlangerWidth, FlangerTone, FlangerLowCut],
+        FxChain.Crush => [CrushBits, CrushRate, CrushNoise, CrushJitter, CrushTone],
+        FxChain.Eq => [EqLow, EqMid, EqMidFreq, EqHigh, EqLowFreq, EqMidQ, EqHighFreq],
+        _ => [ReverbDecay, ReverbSize, ReverbDamp, ReverbPredelay, ReverbDiffusion, ReverbWidth, ReverbLowCut, ReverbHighCut,
+            ReverbBass, ReverbEarly, ReverbMod, ReverbModRate, ReverbShimmer, ReverbDuck, ReverbFreeze],
     };
 
-    /// <summary>The four knobs of an effect's own page.</summary>
+    /// <summary>The eight knobs of an effect's own page. The first bank is the main settings, the second fine tuning.</summary>
     public ParamControl?[] PageControls(int effect) => effect switch
     {
-        FxChain.Chorus => [ChorusRate, ChorusDepth, ChorusMix, null],
-        FxChain.Delay => [DelayTimeControl, DelayFeedback, DelayTone, DelayMode],
-        FxChain.Tremolo => [TremoloRateControl, TremoloShape, TremoloWidth, TremoloMix],
-        FxChain.Drive => [DriveGain, DriveTone, DriveShape, DriveMix],
-        FxChain.Phaser => [PhaserRate, PhaserDepth, PhaserFeedback, PhaserStages],
-        FxChain.Flanger => [FlangerRate, FlangerDepth, FlangerFeedback, FlangerDelay],
-        FxChain.Crush => [CrushBits, CrushRate, CrushNoise, CrushMix],
-        FxChain.Eq => [EqLow, EqMid, EqMidFreq, EqHigh],
-        _ => [ReverbDecay, ReverbSize, ReverbDamp, ReverbPredelay],
+        FxChain.Chorus => [ChorusRate, ChorusDepth, ChorusDelay, ChorusVoices, ChorusFeedback, ChorusWidth, ChorusLowCut, ChorusMix],
+        FxChain.Delay => [DelayTimeControl, DelayFeedback, DelayTone, DelayMode, DelayLowCut, DelayWidth, DelayMore, DelayMix],
+        FxChain.Tremolo => [TremoloRateControl, TremoloShape, TremoloWidth, TremoloMix, TremoloSkew, TremoloSmooth, null, null],
+        FxChain.Drive => [DriveGain, DriveTone, DriveShape, DriveMix, DriveLowCut, DriveBias, DriveOutput, null],
+        FxChain.Phaser => [PhaserRateControl, PhaserDepth, PhaserFeedback, PhaserStages, PhaserFreq, PhaserWidth, null, PhaserMix],
+        FxChain.Flanger => [FlangerRateControl, FlangerDepth, FlangerFeedback, FlangerDelay, FlangerWidth, FlangerTone, FlangerLowCut, FlangerMix],
+        FxChain.Crush => [CrushBits, CrushRate, CrushNoise, CrushMix, CrushJitter, CrushTone, null, null],
+        FxChain.Eq => [EqLow, EqMid, EqMidFreq, EqHigh, EqLowFreq, EqMidQ, EqHighFreq, EqMix],
+        _ => [ReverbDecay, ReverbSize, ReverbDamp, ReverbPredelay, ReverbDiffusion, ReverbWidth, ReverbMore, ReverbMix],
     };
+
+    /// <summary>The knobs of an effect's second page, or null if it has none.</summary>
+    public ParamControl?[]? MoreControls(int effect) => effect switch
+    {
+        FxChain.Delay => [DelayOffset, DelayDiffusion, DelayDrive, DelayDuck, DelayMod, DelayModRate, null, null],
+        FxChain.Reverb => [ReverbLowCut, ReverbHighCut, ReverbBass, ReverbEarly, ReverbMod, ReverbModRate, ReverbShimmer, ReverbDuck],
+        _ => null,
+    };
+
+    /// <summary>
+    /// True for the half of a synced pair that isn't in use (TIME while synced, the note length while
+    /// free): it isn't heard, so presets leave it alone.
+    /// </summary>
+    public bool IsIdle(ParamControl control)
+    {
+        foreach (var (sync, free, division) in new[]
+        {
+            (DelaySync, DelayTime, DelayDivision), (TremoloSync, TremoloRate, TremoloDivision),
+            (PhaserSync, PhaserRate, PhaserDivision), (FlangerSync, FlangerRate, FlangerDivision),
+        })
+        {
+            if (control == free) return sync.Value >= 0.5f;
+            if (control == division) return sync.Value < 0.5f;
+        }
+        return false;
+    }
 }

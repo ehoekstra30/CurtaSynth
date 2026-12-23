@@ -228,6 +228,9 @@ public sealed class FxPage : ParamPage
         if (Session?.BeforeChange(settings[0]) == false) return;
         foreach (var (param, value) in preset.Settings)
             if (Array.Find(settings, s => s.Param == param) is { } c && c.SetValue(value)) Apply(-1, c);
+        foreach (ParamControl other in settings) // whatever the preset doesn't mention goes back to neutral
+            if (!Array.Exists(preset.Settings, s => s.Param == other.Param) && !_output.IsIdle(other) && other.SetIndex(other.DefaultIndex))
+                Apply(-1, other);
         ParamControl mix = _output.MixOf(fx);
         if (mix.Value <= 0 && mix.SetValue(preset.Mix)) Apply(1, mix);
     }
@@ -296,51 +299,133 @@ public sealed class FxPage : ParamPage
 }
 
 /// <summary>
-/// One effect's own page (a detail page of FX, titled with the effect's name): its four knobs
-/// and a picture of what it does. Clicking a synced effect's time knob (DELAY TIME, TREMOLO
-/// RATE) toggles tempo sync.
+/// One effect's own page (a detail page of FX, titled with the effect's name): its main knobs under
+/// a picture of what it does, and fine tuning on the second bank with a line on what each knob is for.
+/// REVERB and DELAY have a second page of settings (MORE), a detail page of the first.
+/// Clicking a synced effect's time knob (DELAY TIME, TREMOLO / PHASER / FLANGER RATE) toggles tempo
+/// sync, and clicking REVERB's DECAY freezes the tail.
 /// </summary>
 public sealed class FxEffectPage : ParamPage
 {
     private readonly OutputControls _output;
     private readonly ClockControls _clock;
     private readonly int _fx;
+    private readonly bool _more;
 
-    public FxEffectPage(IEngineLink engine, OutputControls output, ClockControls clock, int fx)
-        : base(engine, output.PageControls(fx))
+    public FxEffectPage(IEngineLink engine, OutputControls output, ClockControls clock, int fx, bool more = false)
+        : base(engine, more ? output.MoreControls(fx)! : output.PageControls(fx))
     {
         _output = output;
         _clock = clock;
         _fx = fx;
+        _more = more;
     }
 
-    public override string Title => FxChain.Names[_fx];
-    public override string? Parent => PageKeys.Fx;
+    public override string Title => _more ? PageKeys.FxMore(_fx) : FxChain.Names[_fx];
+    public override string? Parent => _more ? FxChain.Names[_fx] : PageKeys.Fx;
 
-    private ParamControl? SyncControl => _fx switch
+    /// <summary>The on/off setting that clicking the first knob flips.</summary>
+    private ParamControl? ToggleControl => _more ? null : _fx switch
     {
         FxChain.Delay => _output.DelaySync,
         FxChain.Tremolo => _output.TremoloSync,
+        FxChain.Phaser => _output.PhaserSync,
+        FxChain.Flanger => _output.FlangerSync,
+        FxChain.Reverb => _output.ReverbFreeze,
         _ => null,
     };
 
     public override void Enter(IPanelFeedback panel)
     {
         base.Enter(panel);
+        if (_more) return;
         ParamControl?[] controls = _output.PageControls(_fx); // synced knobs swap between seconds and note lengths
-        for (int i = 0; i < controls.Length; i++) SetControl(i, controls[i]);
-        if (_fx == FxChain.Tremolo) OverrideLabel(3, "DEPTH");
-        RefreshEncoder(3);
+        for (int i = 0; i < controls.Length; i++)
+        {
+            if (controls[i] == _output.MixOf(_fx)) OverrideLabel(i, OutputControls.MixLabel(_fx)); // elsewhere it carries the effect's name
+            SetControl(i, controls[i]);
+        }
+        ShowFreeze();
     }
 
-    protected override bool HasClickAction(int encoder) => encoder == 0 && SyncControl is not null;
+    protected override bool HasClickAction(int encoder) =>
+        encoder == 0 ? ToggleControl is not null : ControlAt(encoder) is { IsButton: true };
 
     protected override void OnEncoderClick(int encoder)
     {
-        if (encoder != 0 || SyncControl is not { } sync) return;
-        Toggle(sync);
-        SetControl(0, _output.PageControls(_fx)[0]);
+        if (encoder == 0 && ToggleControl is { } toggle)
+        {
+            Toggle(toggle);
+            SetControl(0, _output.PageControls(_fx)[0]);
+            ShowFreeze();
+        }
+        else if (ControlAt(encoder) is { IsButton: true }) base.OnEncoderClick(encoder); // MORE (MIX would only lead back here)
     }
+
+    private void ShowFreeze()
+    {
+        if (_fx != FxChain.Reverb || _more) return;
+        OverrideLabel(0, _output.ReverbFreeze.Value >= 0.5f ? "FROZEN" : "DECAY");
+        RefreshEncoder(0);
+    }
+
+    protected override bool IsMarked(int encoder) =>
+        encoder == 0 && !_more && _fx == FxChain.Reverb && _output.ReverbFreeze.Value >= 0.5f;
+
+    /// <summary>What each second-bank knob does, one line per knob.</summary>
+    protected override void RenderSideBody(Framebuffer fb)
+    {
+        fb.FillRect(0, SideBodyTop, fb.Width, SideBodyHeight, 0);
+        int y = SideBodyTop + 8;
+        for (int i = Panel.EncodersPerScreen; i < Panel.ParamEncoderCount; i++)
+        {
+            if (ControlAt(i) is not { } c) continue;
+            bool isMix = c == _output.MixOf(_fx);
+            DotFont.Draw(fb, 8, y, isMix ? OutputControls.MixLabel(_fx) : c.Label, 12);
+            DotFont.Draw(fb, 72, y, isMix ? MixHint(_fx) : c.IsButton ? MoreHint(_fx) : Hint(c.Param), 7);
+            y += 19;
+        }
+    }
+
+    private static string MixHint(int fx) => fx switch
+    {
+        FxChain.Eq => "SCALES ALL THREE GAINS",
+        FxChain.Delay or FxChain.Reverb => "ADDED ON TOP OF THE DRY SOUND",
+        _ => "DRY AGAINST EFFECT",
+    };
+
+    private static string MoreHint(int fx) => fx == FxChain.Reverb ? "CUTS, BASS, EARLY, SHIMMER, DUCK" : "OFFSET, DIFFUSE, DRIVE, DUCK, MOD";
+
+    private static string Hint(ParamId? param) => param switch
+    {
+        ParamId.ReverbDiffusion => "LOW = GRAINY, HIGH = SMOOTH",
+        ParamId.ReverbWidth => "0 = MONO TAIL, OVER 100 = WIDER",
+        ParamId.ReverbMod => "MOVEMENT INSIDE THE TAIL",
+        ParamId.ReverbModRate => "SPEED OF THAT MOVEMENT",
+        ParamId.ReverbShimmer => "OCTAVES RISING OUT OF THE TAIL",
+        ParamId.ReverbDuck => "TAIL STEPS BACK WHILE YOU PLAY",
+        ParamId.DelayLowCut => "THINS EACH REPEAT",
+        ParamId.DelayWidth => "0 = ECHOES IN THE MIDDLE",
+        ParamId.DelayMod => "TAPE WOW AND FLUTTER",
+        ParamId.DelayModRate => "SLOW = WOW, FAST = FLUTTER",
+        ParamId.ChorusFeedback => "THICKER, TOWARDS A FLANGER",
+        ParamId.ChorusWidth => "LEFT AND RIGHT MOVE APART",
+        ParamId.ChorusLowCut or ParamId.FlangerLowCut => "LEAVES THE BASS STILL",
+        ParamId.TremoloSkew => "HOW MUCH OF THE CYCLE IS LOUD",
+        ParamId.TremoloSmooth => "ROUNDS OFF THE EDGES",
+        ParamId.DriveLowCut => "LESS BASS IN, TIGHTER GRIT",
+        ParamId.DriveBias => "UNEVEN CLIPPING, THEN SPUTTER",
+        ParamId.DriveOutput => "LEVEL OF THE DRIVEN SOUND",
+        ParamId.PhaserFreq => "WHERE THE SWEEP STARTS",
+        ParamId.PhaserWidth or ParamId.FlangerWidth => "LEFT AND RIGHT SWEEP APART",
+        ParamId.FlangerTone => "DARKER RESONANCE",
+        ParamId.CrushJitter => "AN UNSTEADY SAMPLE CLOCK",
+        ParamId.CrushTone => "SOFTENS THE ALIASING",
+        ParamId.EqLowFreq => "WHERE THE LOW SHELF STARTS",
+        ParamId.EqMidQ => "HOW NARROW THE MID BAND IS",
+        ParamId.EqHighFreq => "WHERE THE HIGH SHELF STARTS",
+        _ => "",
+    };
 
     protected override void RenderBody(Framebuffer fb)
     {
@@ -351,7 +436,8 @@ public sealed class FxEffectPage : ParamPage
         switch (_fx)
         {
             case FxChain.Chorus: Views.Chorus(fb, _output); break;
-            case FxChain.Delay: Views.Delay(fb, _output, _clock); break;
+            case FxChain.Delay: Views.Delay(fb, _output, _clock, _more); break;
+            case FxChain.Reverb when _more: Views.ReverbTone(fb, _output); break;
             case FxChain.Reverb: Views.Reverb(fb, _output); break;
             case FxChain.Tremolo: Views.Tremolo(fb, _output); break;
             case FxChain.Drive: Views.Drive(fb, _output); break;
@@ -374,21 +460,24 @@ public sealed class FxEffectPage : ParamPage
         {
             int width = Width(fb), mid = BodyTop + BodyHeight / 2;
             float depth = o.ChorusDepth.Value * 50;
-            for (int c = 0; c < 2; c++)
-            {
-                int prev = 0;
-                for (int i = 0; i < width; i++)
+            int voices = (int)o.ChorusVoices.Value;
+            for (int c = 1; c >= 0; c--)
+                for (int v = 0; v < voices; v++)
                 {
-                    int y = mid - (int)(MathF.Sin(2 * MathF.PI * (2f * i / width + c * 0.25f)) * depth);
-                    if (i > 0) fb.Line(Left + i - 1, prev, Left + i, y, (byte)(c == 0 ? 13 : 7));
-                    prev = y;
+                    int prev = 0;
+                    for (int i = 0; i < width; i++)
+                    {
+                        float phase = 2f * i / width + c * 0.5f * o.ChorusWidth.Value + v / (float)voices;
+                        int y = mid - (int)(MathF.Sin(2 * MathF.PI * phase) * depth);
+                        if (i > 0) fb.Line(Left + i - 1, prev, Left + i, y, (byte)(c == 0 ? 13 : 7));
+                        prev = y;
+                    }
                 }
-            }
             DotFont.Draw(fb, 4, BodyTop + 3, "L BRIGHT  R DIM", 6);
         }
 
         /// <summary>The train of echoes (ping-pong alternates up/down = left/right).</summary>
-        public static void Delay(Framebuffer fb, OutputControls o, ClockControls clock)
+        public static void Delay(Framebuffer fb, OutputControls o, ClockControls clock, bool more)
         {
             int width = Width(fb), mid = BodyTop + BodyHeight / 2 + 6, maxH = 60, left = 14;
             bool ping = (DelayMode)(int)o.DelayMode.Value == DelayMode.PingPong;
@@ -398,18 +487,33 @@ public sealed class FxEffectPage : ParamPage
 
             for (int x = left; x < left + width; x += 3) fb.Plot(x, mid, 3);
             fb.VLine(left, mid - maxH, 2 * maxH, Framebuffer.Max);
-            float level = 1f;
-            for (int n = 1; n < 40 && level > 0.02f; n++)
+            float timeR = MathF.Min(time * (1f + o.DelayOffset.Value), 2f), smear = o.DelayDiffusion.Value;
+            void Echo(float at, int n, bool up)
             {
-                level = n == 1 ? 1f : level * feedback;
-                int x = left + (int)(n * time / span * width);
-                if (x >= left + width) break;
+                float level = MathF.Pow(feedback, n - 1);
+                int x = left + (int)(at / span * width);
                 int h = (int)(level * maxH * (1 - 0.5f * dark * Math.Min(1, n / 4f)));
-                bool up = !ping || n % 2 == 1;
-                fb.VLine(x, up ? mid - h : mid, h + 1, (byte)Math.Max(4, 14 - n));
+                if (h < 1) return;
+                // DIFFUSE spreads each repeat a little more than the last.
+                int spread = (int)(smear * MathF.Min(n, 6) * 3);
+                for (int s = 0; s <= spread && x + s < left + width; s++)
+                {
+                    int sh = h * (spread + 1 - s) / (spread + 1);
+                    fb.VLine(x + s, up ? mid - sh : mid, sh + 1, (byte)(s == 0 ? Math.Max(4, 14 - n) : 4));
+                }
             }
-            DotFont.Draw(fb, 4, BodyTop + 3, ping ? "PING-PONG  UP = L  DOWN = R" : "STEREO", 6);
-            DotFont.Draw(fb, 4, BodyTop + BodyHeight - 10, "CLICK TIME: TEMPO SYNC", 5);
+            float pingAt = 0;
+            for (int n = 1; n < 40; n++)
+            {
+                if (ping) Echo(pingAt += n % 2 == 1 ? time : timeR, n, n % 2 == 1); // bounces L, R, L ...
+                else
+                {
+                    Echo(n * time, n, true);
+                    Echo(n * timeR, n, false);
+                }
+            }
+            DotFont.Draw(fb, 4, BodyTop + 3, ping ? "PING-PONG  UP = L  DOWN = R" : "STEREO  UP = L  DOWN = R", 6);
+            if (!more) DotFont.Draw(fb, 4, BodyTop + BodyHeight - 10, "CLICK TIME: TEMPO SYNC", 5);
         }
 
         /// <summary>The tail's decay with its pre-delay gap and a dense dotted body.</summary>
@@ -421,6 +525,7 @@ public sealed class FxEffectPage : ParamPage
             float density = 0.3f + 0.7f * o.ReverbSize.Value;
             var rng = new Random(7); // fixed pattern: a picture of a tail, not live data
 
+            bool frozen = o.ReverbFreeze.Value >= 0.5f;
             fb.VLine(Left, top, bottom - top, Framebuffer.Max);
             int preX = Left + (int)(pre / span * width);
             for (int y = top; y <= bottom; y += 4) fb.Plot(preX, y, 6);
@@ -428,14 +533,45 @@ public sealed class FxEffectPage : ParamPage
             for (int x = preX; x < Left + width; x++)
             {
                 float t = (x - preX) / (float)width * span;
-                float env = MathF.Pow(10f, -3f * t / decay); // RT60 curve
+                float env = frozen ? 0.6f : MathF.Pow(10f, -3f * t / decay); // RT60 curve
                 int y = bottom - (int)(env * (bottom - top));
                 fb.Line(x - 1, prev, x, y, 12);
                 prev = y;
                 for (int yy = y + 2; yy < bottom; yy += 2)
                     if (rng.NextDouble() < density * 0.5) fb.Plot(x, yy, (byte)(3 + 4 * o.ReverbDamp.Value * (1 - env)));
             }
-            DotFont.Draw(fb, 4, BodyTop + 3, $"RT60 {Formats.Time(decay).Item1} {Formats.Time(decay).Item2}", 7);
+            DotFont.Draw(fb, 4, BodyTop + 3, frozen ? "FROZEN: THE TAIL HOLDS" : $"RT60 {Formats.Time(decay).Item1} {Formats.Time(decay).Item2}", 7);
+            DotFont.DrawRight(fb, Left + width, BodyTop + 18, frozen ? "CLICK DECAY: RELEASE" : "CLICK DECAY: FREEZE", 5);
+        }
+
+        /// <summary>Decay time across the spectrum (from BASS and DAMP), and what the cuts let in (dim).</summary>
+        public static void ReverbTone(Framebuffer fb, OutputControls o)
+        {
+            int width = Width(fb), top = BodyTop + 22, bottom = BodyTop + BodyHeight - 22;
+            float decay = o.ReverbDecay.Value, bass = o.ReverbBass.Value, damp = o.ReverbDamp.Value;
+            float seconds = 1956f / 48000f * (0.4f + 1.2f * o.ReverbSize.Value); // the network's average trip
+            float dampHz = 18000f * (1f - damp) * (1f - damp) + 800f, lowCut = o.ReverbLowCut.Value, highCut = o.ReverbHighCut.Value;
+            float scale = 1f / (decay * MathF.Max(1f, bass));
+            FrequencyAxis(fb, width, bottom + 4);
+            int prev = 0, prevCut = 0;
+            for (int i = 0; i < width; i++)
+            {
+                float hz = 20f * MathF.Pow(1000f, i / (float)width);
+                float low = 1f / (1f + hz / 250f * (hz / 250f));
+                float loss = 3f * seconds / (decay * (1f + (bass - 1f) * low))            // decades lost per trip: the gain,
+                    + 0.5f * MathF.Log10(1f + hz / dampHz * (hz / dampHz));               // plus the damping filter
+                int y = bottom - (int)(Math.Clamp(3f * seconds / loss * scale, 0f, 1f) * (bottom - top));
+                float open = (lowCut > 0 ? 1f / MathF.Sqrt(1f + lowCut / hz * (lowCut / hz)) : 1f)
+                    * (highCut < 19500f ? 1f / MathF.Sqrt(1f + hz / highCut * (hz / highCut)) : 1f);
+                int yc = bottom - (int)(open * (bottom - top));
+                if (i > 0)
+                {
+                    fb.Line(Left + i - 1, prevCut, Left + i, yc, 5);
+                    fb.Line(Left + i - 1, prev, Left + i, y, 13);
+                }
+                (prev, prevCut) = (y, yc);
+            }
+            DotFont.Draw(fb, 4, BodyTop + 3, "DECAY BY PITCH, DIM = WHAT GETS IN", 6);
         }
 
         /// <summary>Gain over two cycles: L bright, R dim (offset by WIDTH).</summary>
@@ -444,9 +580,10 @@ public sealed class FxEffectPage : ParamPage
             int width = Width(fb), top = BodyTop + 26, bottom = BodyTop + BodyHeight - 20;
             float depth = o.TremoloMix.Value, offset = 0.5f * o.TremoloWidth.Value;
             var shape = (TremoloShape)(int)o.TremoloShape.Value;
-            static float Wave(TremoloShape s, float p)
+            static float Wave(TremoloShape s, float p, float skew)
             {
                 p -= MathF.Floor(p);
+                p = p < skew ? 0.5f * p / skew : 0.5f + 0.5f * (p - skew) / (1 - skew);
                 return s switch
                 {
                     TremoloShape.Triangle => p < 0.5f ? 2 * p : 2 - 2 * p,
@@ -460,7 +597,7 @@ public sealed class FxEffectPage : ParamPage
                 int prev = 0;
                 for (int i = 0; i < width; i++)
                 {
-                    float g = 1f - depth * (1f - Wave(shape, 2f * i / width + c * offset));
+                    float g = 1f - depth * (1f - Wave(shape, 2f * i / width + c * offset, o.TremoloSkew.Value));
                     int y = bottom - (int)(g * (bottom - top));
                     if (i > 0) fb.Line(Left + i - 1, prev, Left + i, y, (byte)(c == 0 ? 13 : 6));
                     prev = y;
@@ -476,18 +613,20 @@ public sealed class FxEffectPage : ParamPage
             int size = BodyHeight - 30, cx = Left + Width(fb) / 2, cy = BodyTop + 16 + size / 2, half = size / 2;
             float g = MathF.Pow(10f, o.DriveGain.Value / 20f), comp = 0.25f / MathF.Tanh(0.25f * g);
             var shape = (DriveShape)(int)o.DriveShape.Value;
+            float bias = 1.5f * o.DriveBias.Value, outGain = MathF.Pow(10f, o.DriveOutput.Value / 20f);
+            float Shaped(float x) => shape switch
+            {
+                DriveShape.Hard => Math.Clamp(x, -1f, 1f),
+                DriveShape.Tube => x >= 0 ? MathF.Tanh(x) : MathF.Tanh(1.8f * x) / 1.8f,
+                DriveShape.Fold => MathF.Sin(x),
+                _ => MathF.Tanh(x),
+            };
             for (int i = -half; i <= half; i += 3) { fb.Plot(cx + i, cy, 3); fb.Plot(cx, cy + i, 3); fb.Plot(cx + i, cy - i, 4); }
             int prev = 0;
             for (int i = -half; i <= half; i++)
             {
                 float x = i / (float)half * g;
-                float y = shape switch
-                {
-                    DriveShape.Hard => Math.Clamp(x, -1f, 1f),
-                    DriveShape.Tube => x >= 0 ? MathF.Tanh(x) : MathF.Tanh(1.8f * x) / 1.8f,
-                    DriveShape.Fold => MathF.Sin(x),
-                    _ => MathF.Tanh(x),
-                } * comp;
+                float y = (Shaped(x + bias) - Shaped(bias)) * comp * outGain;
                 int py = cy - (int)(Math.Clamp(y, -1f, 1f) * half);
                 if (i > -half) fb.Line(cx + i - 1, prev, cx + i, py, 13);
                 prev = py;
@@ -499,7 +638,7 @@ public sealed class FxEffectPage : ParamPage
         public static void Phaser(Framebuffer fb, OutputControls o)
         {
             int width = Width(fb), mid = BodyTop + BodyHeight / 2 + 10;
-            float octaves = 0.5f + 5f * o.PhaserDepth.Value, lo = 200f, hi = MathF.Min(lo * MathF.Pow(2f, octaves), 21600f);
+            float octaves = 0.5f + 5f * o.PhaserDepth.Value, lo = o.PhaserFreq.Value, hi = MathF.Min(lo * MathF.Pow(2f, octaves), 21600f);
             int X(float hz) => Left + (int)(MathF.Log(hz / 20f) / MathF.Log(1000f) * width);
             FrequencyAxis(fb, width, mid + 34);
             for (int x = X(lo); x <= X(hi); x += 2)
@@ -575,14 +714,14 @@ public sealed class FxEffectPage : ParamPage
             for (int i = 0; i < width; i++)
             {
                 float hz = 20f * MathF.Pow(1000f, i / (float)width);
-                float lowShelf = 1f / (1f + MathF.Pow(hz / 150f, 2f)), highShelf = 1f / (1f + MathF.Pow(5000f / hz, 2f));
-                float bell = MathF.Exp(-MathF.Pow(MathF.Log2(hz / o.EqMidFreq.Value) / 0.8f, 2f));
+                float lowShelf = 1f / (1f + MathF.Pow(hz / o.EqLowFreq.Value, 2f)), highShelf = 1f / (1f + MathF.Pow(o.EqHighFreq.Value / hz, 2f));
+                float bell = MathF.Exp(-MathF.Pow(MathF.Log2(hz / o.EqMidFreq.Value) * o.EqMidQ.Value / 0.72f, 2f));
                 float db = amount * (o.EqLow.Value * lowShelf + o.EqMid.Value * bell + o.EqHigh.Value * highShelf);
                 int y = mid - (int)(Math.Clamp(db, -15f, 15f) / 15f * range);
                 if (i > 0) fb.Line(Left + i - 1, prev, Left + i, y, (byte)(amount > 0 ? 13 : 6));
                 prev = y;
             }
-            DotFont.Draw(fb, 4, BodyTop + 3, amount > 0 ? "LOW 150HZ  MID AT FREQ  HIGH 5KHZ" : "AMOUNT 0: FLAT (SET IT ON FX)", 6);
+            DotFont.Draw(fb, 4, BodyTop + 3, amount > 0 ? "RESPONSE, +/-15 DB" : "AMOUNT 0: FLAT", 6);
         }
 
         private static void FrequencyAxis(Framebuffer fb, int width, int y)

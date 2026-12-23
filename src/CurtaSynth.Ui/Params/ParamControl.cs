@@ -21,7 +21,7 @@ public sealed class ParamControl
         CoarseStep = coarseStep;
         _toValue = toValue;
         _format = format;
-        Index = NearestIndex(initial);
+        Index = DefaultIndex = NearestIndex(initial);
     }
 
     public string Label { get; }
@@ -29,6 +29,8 @@ public sealed class ParamControl
     public int Steps { get; private set; }
     public int CoarseStep { get; }
     public int Index { get; private set; }
+    /// <summary>The position the control started at (its INIT value).</summary>
+    public int DefaultIndex { get; }
 
     /// <summary>
     /// What clicking this control's encoder does: the title of a page to jump to, decided at
@@ -146,6 +148,9 @@ public static class Formats
     public static (string, string) Percent(float unit) => ($"{MathF.Round(unit * 100):0}", "%");
 
     public static (string, string) Hertz(float hz) => hz < 1000 ? ($"{hz:0}", "HZ") : ($"{hz / 1000:0.0#}", "KHZ");
+
+    /// <summary>A low-pass that is out of the way at the top of its range.</summary>
+    public static (string, string) HighCut(float hz) => hz >= 19500f ? ("OFF", "") : Hertz(hz);
 
     /// <summary>LFO rate: Hz when fast, seconds per cycle when slow (an ambient "period").</summary>
     public static (string, string) LfoRate(float hz) => hz switch
